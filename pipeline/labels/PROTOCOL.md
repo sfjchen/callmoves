@@ -14,7 +14,7 @@ volume with a 0.2% move). The set is frozen, so a later change of benchmark or s
 
 | Rater | Price | Transcript | Other |
 | --- | --- | --- | --- |
-| `user` (`/label`) | stock and ETF path 15 min before to 10 min after, volume | 5 min before the event to the end of its first minute | nothing |
+| `user` (`/label`) | stock and ETF path 15 min before to 10 min after, volume, and the stock's and ETF's move over the flagged minutes computed from that path | 5 min before the event to the end of its first minute, split at the move's start, numbers in bold | nothing |
 | `opus-blind` | same as `user`, as a table | same | nothing |
 | `agent-protocol` | stock, ETF, SPY, peer index, every context symbol over the event | 10 min before | release, prior quarter, consensus, squawk headlines within 15 min |
 

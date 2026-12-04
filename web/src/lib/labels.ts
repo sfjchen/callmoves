@@ -49,3 +49,14 @@ export function queueOrder(id: string): number {
   for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   return h;
 }
+
+/**
+ * Returns my saved answer for 1 flag, or null when there is none. Throws when Supabase fails.
+ */
+export async function savedLabel(id: string):
+    Promise<{ choice: string; confidence: number; t_ms: number | null } | null> {
+  const res = await sb(`callmoves_labels?select=choice,confidence,t_ms&rater=eq.${RATER}&flag_id=eq.${
+    encodeURIComponent(id)}`, SB_SERVICE!);
+  if (!res.ok) throw new Error(`Supabase ${res.status} on callmoves_labels`);
+  return ((await res.json()) as { choice: string; confidence: number; t_ms: number | null }[])[0] ?? null;
+}
