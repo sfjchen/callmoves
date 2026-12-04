@@ -385,7 +385,8 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
             <>
               <p className="text-[15px] leading-snug">
                 <span className="font-semibold">Guess the move.</span> At {clock(new Date(start + guess.ms))} ET{" "}
-                {shortSpeaker(guess.speaker, guess.name)} said &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;. Over the next 5
+                {shortSpeaker(guess.speaker, guess.name)} said
+                &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;. Over the next 5
                 minutes, did {data.call.ticker} beat or trail {guess.bench}?
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">

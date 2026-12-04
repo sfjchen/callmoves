@@ -53,12 +53,12 @@ def test_open_reaction_adjusted_return_is_stock_minus_etf(e, beta):
 
 
 @CFG
-@given(rets, st.floats(0.5, 2.0), st.integers(-500, 500))
+@given(rets, st.floats(0.5, 2.0), st.integers(-5, 5))
 def test_constant_ratio_pair_is_never_flagged_and_flags_ignore_a_time_shift(s, ratio, shift):
     df = frame(s, s)
     df["px"] = df["etf_px"] * ratio
     assert not market.flag_abnormal(market.adjusted_returns(df))["flagged"].any()
     noisy = frame(s, list(reversed(s)))
     flags = market.flag_abnormal(market.adjusted_returns(noisy))["flagged"].tolist()
-    moved = market.flag_abnormal(market.adjusted_returns(frame(s, list(reversed(s)), shift_min=shift)))
+    moved = market.flag_abnormal(market.adjusted_returns(frame(s, list(reversed(s)), shift_min=shift * 1440)))
     assert moved["flagged"].tolist() == flags

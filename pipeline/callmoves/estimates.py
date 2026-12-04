@@ -65,8 +65,8 @@ def _f(x) -> float | None:
 def normalize_av(est: list[dict], quarterly: list[dict], call_start: datetime, fetched: datetime,
                  rev_actual: dict[tuple[int, int], float] | None = None) -> list[Estimate]:
     """Turns Alpha Vantage EARNINGS_ESTIMATES rows and EARNINGS quarterlyEarnings rows into Estimate rows.
-    The reported quarter is the EARNINGS row reported within 3 days of the call, its EPS consensus and actual come
-    from there. Periods match by year and month, since a 52-week fiscal year (Apple) ends on varying days.
+    The reported quarter is the EARNINGS row reported on the call's day or up to 3 days before it, its EPS
+    consensus and actual come from there, since a later report could hold what the call announced. Periods match by year and month, since a 52-week fiscal year (Apple) ends on varying days.
     rev_actual maps (year, month) of a quarter end to its reported revenue, a reported-quarter revenue row more
     than REV_SANITY off it is dropped as mislabeled."""
     call_d = call_start.date()
@@ -75,7 +75,7 @@ def normalize_av(est: list[dict], quarterly: list[dict], call_start: datetime, f
     by_end = {(d.year, d.month, "year" in r.get("horizon", "")): (d, r)
               for r in est for d in [date.fromisoformat(r["date"])]}
     rep = next((q for q in quarterly if q.get("reportedDate")
-                and abs((date.fromisoformat(q["reportedDate"]) - call_d).days) <= 3), None)
+                and 0 <= (call_d - date.fromisoformat(q["reportedDate"])).days <= 3), None)
     if rep:
         rep_end = date.fromisoformat(rep["fiscalDateEnding"])
     else:

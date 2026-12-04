@@ -28,13 +28,13 @@ flowchart LR
 | Score | `score.py` | claims, events | top 5 `Moment`s graded high, medium or low |
 | Publish | `run.py`, `publish.py` | `CallOutput` | `web/data/<id>.json` and the `callmoves_calls` row |
 
-Steps from Align to Score are pure functions over the Pydantic models in `pipeline/callmoves/models.py`. The only network call inside them is Claude, through `llm.py`, cached per call in `llm_claims.json`.
+Steps from Align to Score are pure functions over the Pydantic models in `pipeline/callmoves/models.py`. The only network call inside them is Claude, through `llm.py`, cached per call in `llm_claims.json`, and the only side effect is a printed line when Claude fails and the rules extractor takes over.
 
 ## Web
 
 - `src/lib/data.ts` is the only call data access: Supabase when `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set, else `web/data/*.json`.
 - Writes go through API routes with the service key on the server: `/api/calls` (POST queues a submission), `/api/study`, `/api/labels`. Rate limits and IP hashing live in `src/lib/request.ts`.
-- Pages: `/` library, `/calls/[id]` replay, `/guess`, `/submit`, `/submit/status`, `/study`, `/study/results`, `/label` (key only).
+- Pages: `/` library, `/calls/[id]` replay, `/guess`, `/submit`, `/submit/status`, `/study`, `/study/results`, `/about` (method and glossary), `/label` (key only).
 - `src/lib/types.ts` mirrors the subset of `models.py` the web reads.
 
 ## Research tools (not in the request path)

@@ -130,7 +130,8 @@ def rank_moments(claims: list[Claim], segments: list[Segment], bars: pd.DataFram
             vs_consensus_pct=c.vs_consensus_pct, consensus_role=c.consensus_role, pre_move=pre_move,
             section="qa" if in_qa else "prepared", question=asked[-1].text[:QUESTION_CHARS] if asked else None,
             score=score,
-            confidence="low" if reaction else confidence(market_relevant(c), w["adj_ret"], w["vol_mult"], dist, pre_move),
+            confidence="low" if reaction else
+                confidence(market_relevant(c), w["adj_ret"], w["vol_mult"], dist, pre_move),
         ))
         if len(moments) == top_n:
             break

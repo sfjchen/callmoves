@@ -57,8 +57,9 @@ def _num_values(text: str, table_scale: float = 1e6, dollars_only: bool = False)
 
 def _nums_match(a: set[tuple[str, float]], b: set[tuple[str, float]], tol: float = 0.01) -> bool:
     """True when 2 numbers of the same unit class agree: exact for percentages and basis points, 1% tolerance for
-    magnitudes of 100,000 or more in dollars or counts (rounding on the call), exact below that."""
-    return any(cx == cy and (x == y or (cx in (_USD, _COUNT) and x >= 1e5 and abs(x - y) / x <= tol))
+    magnitudes of 100,000 or more, dollars and counts alike (rounding on the call), exact below that."""
+    big = {_USD, _COUNT}   # "21.9 billion" spoken matches "$ 21,870" (millions) in a release table
+    return any((cx == cy and x == y) or (cx in big and cy in big and x >= 1e5 and abs(x - y) / x <= tol)
                for cx, x in a for cy, y in b)
 
 

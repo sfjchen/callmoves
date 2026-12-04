@@ -64,8 +64,8 @@ export default function About() {
       <h2 className="text-base mb-1">What it does not claim</h2>
       <ul className="list-disc pl-5 space-y-0.5">
         <li>A moment is &ldquo;associated with&rdquo; a statement, never caused by it.</li>
-        <li>Prices move more during the call: 459 calls with prices only, in-call lift 0.24 (95% interval 0.16 to
-          0.31).</li>
+        <li>Prices move more during the call: of 459 calls that pass the price checks, 432 enter the in-call
+          test, lift 0.24 (95% interval 0.16 to 0.31).</li>
         <li>No statement-level timing signal: on 14 pre-registered held-out calls the interval includes 0.</li>
         <li>Nothing here predicts a move before it happens.</li>
       </ul>

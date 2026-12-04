@@ -4,6 +4,11 @@ Dated design decisions, newest first. Each says what changed and why, so an agen
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-04 | A statement spoken after its price event began is graded at most medium (15 moments moved from high) | Prices may have shaped what was said |
+| 2026-12-04 | Numbers match only within a unit: percent, basis points, magnitudes | "18 basis points" matched an "18%" sentence and read as old news |
+| 2026-12-04 | The next-open reaction's adjusted move is stock minus benchmark over the same 2 prices | The compounded per-minute version did not equal the 2 numbers shown beside it |
+| 2026-12-04 | The worker gives up on a submission after 3 attempts, and sniffs PDFs by their bytes | A job that always hangs was requeued every 6 h forever, a PDF served as octet-stream parsed as empty HTML |
+| 2026-12-04 | Auditors as read-only subagents, data checks over every shipped call, Claude review on pull requests | An independent check found what the builder was confident about |
 | 2026-11-22 | The headline claim is the price-only panel (prices move more during the call, 459 of 1,090 calls), not statement timing | The pre-registered timing test on 14 held-out calls found no statement-level signal, and the old rotate null rejected 14 of 100 random runs |
 | 2026-11-22 | Next.js 16.4.6 | Security advisories in 16.0.0 to 16.4.4 |
 | 2026-11-20 | Pre-register the held-out timing test before downloading those calls (`pipeline/labels/PREREG.md`) | 77 development calls tuned the thresholds and nulls, so only unseen calls can confirm anything |
@@ -18,7 +23,7 @@ Dated design decisions, newest first. Each says what changed and why, so an agen
 | 2026-11-10 | Supabase Postgres for calls, submissions, study trials and labels, row-level security on, writes only through the service role on the server | Public read of finished calls, nothing else reaches the browser |
 | 2026-11-10 | Worker on GitHub Actions (cron every 15 min, 4 calls in parallel) instead of FastAPI on Render | Free, keys are repo secrets, no server to keep alive, a 6 h job limit is enough |
 | 2026-11-10 | Transcription and diarization on a Modal GPU, falling back L4 -> A10 -> T4 | L4 capacity can be absent for hours, CPU diarization took 1 h per call |
-| 2026-11-10 | No login: `/submit` is rate limited per IP hash (3 an hour, 20 a day) with a duplicate guard | Every reader is a reader, the only write is a queued job that costs at most $0.30 |
+| 2026-11-10 | No login: `/submit` is rate limited (3 an hour per IP hash, 20 a day across everyone) with a duplicate guard | Every reader is a reader, the only write is a queued job that costs $0.27 at the median |
 | 2026-11-10 | Skip claims whose 5-minute window touches 9:25 to 9:35 ET | The opening auction moves every stock |
 | 2026-11-09 | 1-minute bars from Massive (formerly Polygon) only, yfinance dropped for bars | yfinance keeps 30 days of 1-minute history and returned a 7.5M-share block print with no price move |
 | 2026-11-05 | The 5-minute move is measured from the last close before the statement, adjusted = stock minus ETF | The 3 numbers on a moment card must reconcile |

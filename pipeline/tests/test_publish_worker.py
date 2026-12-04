@@ -92,7 +92,8 @@ def test_run_prices_fresh_claude_calls_and_keeps_the_recorded_cost_on_a_cache_hi
 def test_download_saves_an_octet_stream_pdf_as_pdf(web, tmp_path):
     web["files.example.com/r"] = (200, {"content-type": "application/octet-stream"}, b"%PDF-1.7 body")
     got = worker.download("https://files.example.com/r", tmp_path / "release.html", 1)
-    assert got.name == "release.pdf" and got.read_bytes().startswith(b"%PDF-") and not (tmp_path / "release.html").exists()
+    assert got.name == "release.pdf" and got.read_bytes().startswith(b"%PDF-")
+    assert not (tmp_path / "release.html").exists()
     web["files.example.com/h"] = (200, {"content-type": "application/octet-stream"}, b"<html></html>")
     assert worker.download("https://files.example.com/h", tmp_path / "h.html", 1).name == "h.html"
 
