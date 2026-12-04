@@ -17,7 +17,7 @@ Dated design decisions, newest first. Each says what changed and why, so an agen
 | 2026-11-18 | Local ingest fails on a Modal error instead of falling back to the CPU | 1 call took 3.4 h on the laptop CPU, the GitHub runner keeps the fallback |
 | 2026-11-17 | Owner calls bill API credits first, then the Claude Code subscription (`CALLMOVES_LLM=auto`), public submissions only the API key | No paid services, and the subscription is mine, not the public's |
 | 2026-11-11 | Sector ETF stays the benchmark over a market model or a peer basket | No benchmark changed the eval, and the ETF is the one a reader can check on any chart |
-| 2026-11-11 | No predictive model ships | A ridge model on claim features had mean Spearman +0.010 with the next 5 minutes, left out 1 call at a time |
+| 2026-11-11 | No predictive model ships | A ridge model on claim features had mean Spearman -0.001 with the next 5 minutes, left out 1 call at a time |
 | 2026-11-11 | `/guess` and the study baseline get a field-by-field stripped call cut at the top moment | The page source must hold nothing from after the cut, or the game and the baseline leak the answer |
 | 2026-11-11 | Attribution labels from 3 blind raters (`pipeline/labels/PROTOCOL.md`) who never see CallMoves' moments | Labels written after seeing the ranking would grade the ranking against itself |
 | 2026-11-10 | Supabase Postgres for calls, submissions, study trials and labels, row-level security on, writes only through the service role on the server | Public read of finished calls, nothing else reaches the browser |
