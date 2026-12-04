@@ -29,3 +29,8 @@ supabase/
 # raw X search pages (may show account data), only headlines.json is kept
 pipeline/labels/x_raw/
 pipeline/labels/packets/
+
+# test output
+web/test-results/
+web/playwright-report/
+.claude/worktrees/
