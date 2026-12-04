@@ -20,11 +20,19 @@ def html_to_text(raw: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
+def is_pdf(path: Path) -> bool:
+    """Returns whether the file starts with the PDF magic bytes, whatever its suffix says: a host may serve a PDF as
+    application/octet-stream."""
+    with path.open("rb") as f:
+        return f.read(5) == b"%PDF-"
+
+
 def load_doc(path: Path) -> str:
-    """Reads a PDF, HTML or plain-text document as text, by suffix. NUL characters are dropped: some PDFs extract
+    """Reads a PDF, HTML or plain-text document as text, by suffix or, for a PDF under another suffix, by its magic
+    bytes. NUL characters are dropped: some PDFs extract
     with them (W's prior transcript had 470), and Postgres text rejects them when a quote copied from the document
     is published."""
-    suffix = path.suffix.lower()
+    suffix = ".pdf" if is_pdf(path) else path.suffix.lower()
     if suffix == ".pdf":
         from pypdf import PdfReader
 

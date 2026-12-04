@@ -87,3 +87,41 @@ def test_run_prices_fresh_claude_calls_and_keeps_the_recorded_cost_on_a_cache_hi
     assert (stats.gpu, stats.claude_usd, stats.total_usd) == ("NVIDIA L4", 3.0, 3.05)
     llm.USAGE.update({"input_tokens": 500_000})   # leftover tokens from earlier work are cleared, not booked
     assert run(call).stats.claude_usd == 3.0
+
+
+def test_download_saves_an_octet_stream_pdf_as_pdf(web, tmp_path):
+    web["files.example.com/r"] = (200, {"content-type": "application/octet-stream"}, b"%PDF-1.7 body")
+    got = worker.download("https://files.example.com/r", tmp_path / "release.html", 1)
+    assert got.name == "release.pdf" and got.read_bytes().startswith(b"%PDF-") and not (tmp_path / "release.html").exists()
+    web["files.example.com/h"] = (200, {"content-type": "application/octet-stream"}, b"<html></html>")
+    assert worker.download("https://files.example.com/h", tmp_path / "h.html", 1).name == "h.html"
+
+
+def test_process_fails_when_the_release_has_no_readable_text(web, tmp_path, monkeypatch):
+    web["files.example.com/empty"] = (200, {"content-type": "text/html"}, b"<html><script>app()</script></html>")
+    monkeypatch.setattr(worker.ingest, "main", lambda a: pytest.fail("ingest must not run"))
+    sub = {"ticker": "X", "quarter": "Q1-2026", "release_url": "https://files.example.com/empty",
+           "audio_url": "https://files.example.com/call"}
+    with pytest.raises(ValueError, match="no readable text"):
+        worker.process(sub, tmp_path)
+
+
+def test_a_supabase_error_while_recording_a_failure_does_not_escape(monkeypatch, capsys):
+    class Table:
+        def update(self, *_): return self
+        def eq(self, *_): return self
+        def execute(self): raise RuntimeError("supabase down")
+
+    class Rpc:
+        def execute(self): return type("R", (), {"data": [{"id": "1", "ticker": "X", "quarter": "Q1-2026"}]})()
+
+    class DB:
+        def rpc(self, _): return Rpc()
+        def table(self, _): return Table()
+
+    monkeypatch.setattr(worker, "db_client", lambda: DB())
+    monkeypatch.setattr(worker, "process", lambda *_: (_ for _ in ()).throw(ValueError("boom")))
+    monkeypatch.setattr(worker, "load_dotenv", lambda: None)
+    monkeypatch.setattr(worker.sys, "argv", ["worker"])
+    assert worker.main() == 1
+    assert "could not record the failure" in capsys.readouterr().err

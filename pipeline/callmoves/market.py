@@ -376,10 +376,11 @@ def open_reaction(
         return None
     win = after[after["ts"] <= after["ts"].iloc[0] + timedelta(minutes=minutes)]
     p0, p1 = before.iloc[-1], win.iloc[-1]
-    moves = df.loc[before.index[-1] + 1: win.index[-1], "adj_ret"]   # includes the opening gap bar
-    return {"from_ts": p0["ts"], "to_ts": p1["ts"], "adj_ret": float((1 + moves).prod() - 1),
-            "ret": float(p1["px"] / p0["px"] - 1), "etf_ret": float(p1["etf_px"] / p0["etf_px"] - 1),
-            "vol_mult": float(win["vol_mult"].max())}
+    # adjusted = stock minus benchmark over the same 2 prices, as in forward_window, so the card's numbers reconcile
+    bench = "bench_px" if "bench_px" in df else "etf_px"
+    ret, etf_ret = float(p1["px"] / p0["px"] - 1), float(p1["etf_px"] / p0["etf_px"] - 1)
+    return {"from_ts": p0["ts"], "to_ts": p1["ts"], "adj_ret": ret - float(p1[bench] / p0[bench] - 1),
+            "ret": ret, "etf_ret": etf_ret, "vol_mult": float(win["vol_mult"].max())}
 
 
 def main(argv=None):

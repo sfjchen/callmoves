@@ -1,4 +1,4 @@
-from callmoves.docs import html_to_text, load_doc
+from callmoves.docs import html_to_text, is_pdf, load_doc
 
 RELEASE = """<!DOCTYPE html><html><head><title>Q3 Results</title><style>td { color: red }</style></head>
 <body><!-- tracking --><script>var x = 1 &lt; 2;</script>
@@ -25,3 +25,17 @@ def test_load_doc_drops_nul_characters(tmp_path):
     p = tmp_path / "prior.txt"
     p.write_text("Revenue\x00 was $3.1 billion.")
     assert load_doc(p) == "Revenue was $3.1 billion."
+
+
+def test_load_doc_sniffs_a_pdf_saved_under_an_html_suffix(tmp_path):
+    from pypdf import PdfWriter
+
+    pdf = tmp_path / "release.html"
+    w = PdfWriter()
+    w.add_blank_page(200, 200)
+    with pdf.open("wb") as f:
+        w.write(f)
+    assert is_pdf(pdf) and load_doc(pdf) == ""   # parsed as a PDF (blank page), not as HTML
+    html_file = tmp_path / "a.html"
+    html_file.write_text("<p>hello</p>")
+    assert not is_pdf(html_file) and load_doc(html_file) == "hello"

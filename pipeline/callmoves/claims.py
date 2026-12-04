@@ -16,7 +16,7 @@ from .models import Claim, Segment
 
 MANAGEMENT = re.compile(r"\b(ceo|cfo|coo|president|chief|founder|management)\b", re.IGNORECASE)
 NUMBER = re.compile(
-        r"(\$\s?\d[\d,.]*\s*(?:billion|million|thousand|[bmk])?|\d[\d,.]*\s?%|"
+        r"(\$\s?\d[\d,.]*\s*(?:billion|million|thousand|bn|mn|[bmk](?![a-z]))?|\d[\d,.]*\s?%|"
         r"\b\d[\d,.]*\s*(?:basis points|bps|million|billion|customers|percent)\b)", re.IGNORECASE)
 GUIDANCE = re.compile(
         r"\b(expect|expects|expecting|guidance|guide|outlook|raise|raising|raised|lower|lowering|forecast|anticipate|"

@@ -45,15 +45,21 @@ create index if not exists callmoves_submissions_status on public.callmoves_subm
 create unique index if not exists callmoves_submissions_pending on public.callmoves_submissions (ticker, quarter)
   where status in ('queued', 'running');
 
--- Claims the oldest queued submission for 1 worker run. A run that died mid-job leaves a row running, so rows
--- running for over 6 hours (the GitHub Actions job limit) go back to the queue first.
+alter table public.callmoves_submissions add column if not exists attempts int not null default 0;
+
+-- Claims the oldest queued submission for 1 worker run and counts the attempt. A run that died mid-job leaves a row
+-- running, so rows running for over 6 hours (the GitHub Actions job limit) go back to the queue, or are marked
+-- failed once they have used 3 attempts.
 create or replace function public.callmoves_claim_submission() returns setof public.callmoves_submissions
 language plpgsql security definer set search_path = public as $$
 begin
+  update callmoves_submissions
+    set status = 'failed', error = 'gave up after 3 attempts', finished_at = now()
+    where status = 'running' and started_at < now() - interval '6 hours' and attempts >= 3;
   update callmoves_submissions set status = 'queued', started_at = null
     where status = 'running' and started_at < now() - interval '6 hours';
   return query
-    update callmoves_submissions set status = 'running', started_at = now()
+    update callmoves_submissions set status = 'running', started_at = now(), attempts = attempts + 1
     where id = (select id from callmoves_submissions where status = 'queued'
                 order by created_at limit 1 for update skip locked)
     returning *;

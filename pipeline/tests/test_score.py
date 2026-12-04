@@ -116,3 +116,13 @@ def test_placebo_counts_the_other_5_minute_windows_that_moved_as_much():
                      T0 + timedelta(minutes=60))[0]
     # pre-market 9:20 and 9:25 and the 9:30 auction window are left out: 9:35 to 11:00 is 18 windows minus the moment
     assert (e.placebo_k, e.placebo_n) == (1, 17)
+
+def test_pre_move_statement_is_capped_at_medium_confidence():
+    assert confidence(True, 0.012, 5.0, 1.0, pre_move=True) == "medium"
+    assert confidence(True, 0.012, 5.0, 1.0, pre_move=False) == "high"
+    assert confidence(False, 0.012, 5.0, 1.0, pre_move=True) == "low"
+    bars = market.flag_abnormal(market.adjusted_returns(make_bars(stock_bump={41: 0.012, 42: 0.012, 43: 0.012},
+                                                                   vol_bump={41: 5, 42: 5, 43: 5})))
+    ss = segs([(42, "CFO", "a"), (40, "CFO", "b")])
+    by_id = {m.claim_id: m for m in rank_moments([claim(0, ss[0])], ss, bars)}
+    assert by_id[0].pre_move and by_id[0].confidence != "high"

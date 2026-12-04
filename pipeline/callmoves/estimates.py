@@ -214,8 +214,8 @@ def match_consensus(claims: list[Claim], estimates: list[Estimate]) -> list[Clai
         role = _role(c, quarter_roles) if metric else None
         e = by_key.get((role, metric))
         text = c.value or c.quote
-        vals = ({v for v in _num_values(text) if v >= 1e5} if metric == "revenue"
-                else _num_values(text, dollars_only=True)) if e else set()
+        vals = ({v for k, v in _num_values(text) if k in ("usd", "count") and v >= 1e5} if metric == "revenue"
+                else {v for _, v in _num_values(text, dollars_only=True)}) if e else set()
         if vals:
             v = min(vals, key=lambda x: abs(x - e.consensus))
             gap = pct_vs(v, e.consensus)
