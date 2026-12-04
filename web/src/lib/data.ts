@@ -44,8 +44,8 @@ export async function getCall(id: string): Promise<CallOutput | null> {
 export async function listCalls(): Promise<CallSummary[]> {
   const real = (c: CallSummary) => c.ticker !== FIXTURE;
   if (SB_URL && SB_KEY) {
-    return (await sbRows<{ summary: CallSummary }>("select=summary&order=call_start.desc")).map((r) => r.summary)
-      .filter(real);
+    const rows = await sbRows<{ summary: CallSummary }>("select=summary&order=call_start.desc&limit=500");
+    return rows.map((r) => r.summary).filter(real);
   }
   let files: string[] = [];
   try {

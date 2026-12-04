@@ -63,9 +63,9 @@ def parse[T: BaseModel](system: str, content: str | list[dict], schema: type[T],
     import anthropic
 
     try:
-        resp = anthropic.Anthropic().messages.parse(model=model, max_tokens=max_tokens, system=system,
-                                                    messages=[{"role": "user", "content": content}],
-                                                    output_format=schema)
+        client = anthropic.Anthropic(timeout=120.0, max_retries=3)
+        resp = client.messages.parse(model=model, max_tokens=max_tokens, system=system,
+                                     messages=[{"role": "user", "content": content}], output_format=schema)
     except anthropic.APIStatusError as e:
         # the monthly credits ran out: auto mode moves this and every later call to the subscription
         if os.environ.get("CALLMOVES_LLM") != "auto" or "credit balance" not in str(e).lower():
