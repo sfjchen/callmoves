@@ -10,7 +10,10 @@ import { dir } from "@/lib/format";
  */
 export async function GET(req: NextRequest) {
   let seen: Record<string, boolean> = {};
-  try { seen = JSON.parse(req.cookies.get("cm_guesses")?.value ?? "{}"); } catch { /* a malformed cookie is empty */ }
+  try {
+    const raw: unknown = JSON.parse(req.cookies.get("cm_guesses")?.value ?? "{}");
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) seen = raw as Record<string, boolean>;
+  } catch { /* a malformed cookie is empty */ }
   const all = (await listCalls()).filter((c) => c.top_moment && dir(c.top_moment.adj_ret_5m) !== "flat");
   const left = all.filter((c) => !(c.id in seen));
   const pool = left.length ? left : all;

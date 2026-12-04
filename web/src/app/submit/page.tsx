@@ -1,6 +1,7 @@
 // Submit page: a server-action form that queues a call for the worker and redirects to its status page, plus the
 // latest submissions and their status.
 // No login: submissions are rate-limited per IP in lib/submit.ts.
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,6 +9,7 @@ import { TZ, WORKER_WAIT } from "@/lib/format";
 import { ERRORS, ETFS, type ErrorCode, recentSubmissions, submitCall } from "@/lib/submit";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Submit a call | CallMoves" };
 
 /**
  * Queues the form's call and redirects to its status page, or back with an error code, so a reload does not

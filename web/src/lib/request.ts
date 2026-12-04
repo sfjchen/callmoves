@@ -24,10 +24,19 @@ export function field(raw: Record<string, unknown>): (k: string) => string {
 }
 
 /**
- * Hashes a visitor's IP with the server salt, so rate limits work without storing the address.
+ * Hashes a visitor's IP with the server salt, so rate limits work without storing the address. An IPv6 address
+ * hashes only its /64 prefix (the first 4 groups), so 1 host cannot rotate addresses within its block past a limit.
  */
 export function hashIp(ip: string): string {
-  return createHash("sha256").update(`${ip}|${process.env.SUBMIT_SALT ?? ""}`).digest("hex");
+  let key = ip;
+  if (ip.includes(":") && !ip.includes(".")) {
+    // expands "::" to the missing zero groups, then keeps the first 4 of the 8 groups
+    const [head, tail] = ip.split("::");
+    const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+    const groups = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+    key = groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":");
+  }
+  return createHash("sha256").update(`${key}|${process.env.SUBMIT_SALT ?? ""}`).digest("hex");
 }
 
 /**

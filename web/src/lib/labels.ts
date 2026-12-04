@@ -1,5 +1,6 @@
 // Server-only access to the blind labeling set: the frozen flags with their blind view (written by
 // `python -m callmoves.labels flags`), the key that guards the hidden /label page, and the user's stored labels.
+import { timingSafeEqual } from "crypto";
 import flagsJson from "./flags.json";
 import { SB_SERVICE, SB_URL, sb } from "./supabase";
 
@@ -20,11 +21,14 @@ export const RATER = "user";
 export const CHOICES = ["statement", "none", "release", "market", "other"] as const;
 
 /**
- * Returns true when key matches LABEL_KEY. Without LABEL_KEY or Supabase the page does not exist.
+ * Returns true when key matches LABEL_KEY, compared in constant time (false on a length mismatch). Without
+ * LABEL_KEY or Supabase the page does not exist.
  */
 export function keyOk(key: unknown): boolean {
   const want = process.env.LABEL_KEY;
-  return !!want && !!SB_URL && !!SB_SERVICE && key === want;
+  if (!want || !SB_URL || !SB_SERVICE || typeof key !== "string") return false;
+  const a = Buffer.from(key), b = Buffer.from(want);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 /**

@@ -1,8 +1,10 @@
 // Study page: explains the timed task and hands each visitor 2 trials, 1 per condition, on 2 different real calls.
+import type { Metadata } from "next";
 import StudyHome from "@/components/study-home";
 import { studyCalls } from "@/lib/study";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Time to insight study | CallMoves" };
 
 /**
  * Renders the task description and the trial list for this browser.

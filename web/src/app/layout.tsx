@@ -27,7 +27,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="bg-brand text-white px-4 sm:px-6 py-1 lg:py-2.5 flex items-baseline gap-4">
           <Link href="/" className="tap text-xl font-semibold tracking-tight">CallMoves</Link>
           <span className="hidden sm:inline text-sm text-white/80">when the stock moved during the earnings call, and what was being said</span>
-          <a href="/guess" className={`ml-auto ${NAV}`}>
+          <Link href="/about" className={`ml-auto ${NAV}`}>
+            How it works</Link>
+          <a href="/guess" className={NAV}>
             Guess the move</a>
           <Link href="/submit" className={NAV}>
             Submit a call</Link>
@@ -35,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="flex-1 px-4 sm:px-6 py-5">{children}</main>
         <footer className="border-t border-rule bg-surface py-5 text-center text-sm text-muted">
           Made by Jonathan Chen ·{" "}
-          <a href="https://sfjc.dev/about" className="tap text-accent hover:underline underline-offset-2">About</a>
+          <a href="https://sfjc.dev/about" className="tap text-accent underline underline-offset-2">About the author</a>
           <Shortcuts />
         </footer>
       </body>

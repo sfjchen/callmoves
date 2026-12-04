@@ -1,7 +1,9 @@
 // Study results: aggregates only (participants, per condition trials, median time, accuracy), never raw rows.
+import type { Metadata } from "next";
 import { studyStats } from "@/lib/study";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Study results | CallMoves" };
 
 /**
  * Renders 1 table row per condition with trials, median seconds and the correct and under-2-minute shares.
