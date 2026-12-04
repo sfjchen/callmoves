@@ -1,0 +1,39 @@
+# AI review on every pull request: Claude reads the diff against the repo's hard rules (CLAUDE.md) and the project
+# auditors in .claude/agents/, and posts inline comments. Billed to the plan's API credits, PRs only, so pushes to
+# main cost nothing.
+name: review
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+jobs:
+  claude:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 1 }
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request as the CallMoves maintainer. Read CLAUDE.md (Hard rules) and the checklists in
+            .claude/agents/pipeline-auditor.md and .claude/agents/claims-auditor.md first, then `gh pr diff`.
+            Report only concrete defects: a broken hard rule (look-ahead, unverified quotes, I/O inside an analysis
+            step, a model field changed in models.py but not web/src/lib/types.ts), a bug, a security problem, or a
+            number in README/docs that the diff makes stale. No style comments.
+
+            Use `mcp__github_inline_comment__create_inline_comment` (confirmed: true) for each defect, and 1
+            `gh pr comment` with a verdict line: "ship" or "fix first: <n> issues".
+          claude_args: |
+            --model claude-sonnet-5-5
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*)"
+              "Bash(gh pr view:*),Read,Grep,Glob"

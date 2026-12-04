@@ -20,18 +20,20 @@ STOP = {
 }
 
 
-_UNIT = {"billion": 1e9, "b": 1e9, "million": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}
+_UNIT = {"billion": 1e9, "bn": 1e9, "b": 1e9, "million": 1e6, "mn": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}
+_PCT, _BPS, _USD, _COUNT = "pct", "bps", "usd", "count"   # unit classes: a number only matches one of its own class
 
 
-def _num_values(text: str, table_scale: float = 1e6, dollars_only: bool = False) -> set[float]:
-    """Numbers in a text as plain magnitudes. '$21.9 billion' -> 2.19e10, '18%' -> 18.
-    A bare dollar figure of 1,000 or more also gets a table reading (x table_scale), because releases
-    print '$ 21,870' under a '$ in millions' header while the call says '$21.9 billion'.
+def _num_values(text: str, table_scale: float = 1e6, dollars_only: bool = False) -> set[tuple[str, float]]:
+    """Numbers in a text as (unit class, magnitude): '$21.9 billion' -> ('usd', 2.19e10), '18%' -> ('pct', 18),
+    '18 basis points' -> ('bps', 18), '2.1 million customers' -> ('count', 2.1e6). Classes keep '18%', '18 bps'
+    and '$18' apart. A bare dollar figure of 1,000 or more also gets a table reading (x table_scale), because
+    releases print '$ 21,870' under a '$ in millions' header while the call says '$21.9 billion'.
     dollars_only keeps the dollar figures, which is what an EPS or revenue consensus compares against."""
-    out: set[float] = set()
+    out: set[tuple[str, float]] = set()
     for raw in NUMBER.findall(text):
         m = re.match(
-            r"(\$?)\s?([\d,]*\.?\d+)\s*(%|percent|billion|million|thousand|basis points|bps|[bmk](?![a-z]))?",
+            r"(\$?)\s?([\d,]*\.?\d+)\s*(%|percent|billion|million|thousand|basis points|bps|bn|mn|[bmk](?![a-z]))?",
             raw.strip(), re.IGNORECASE)
         if not m:
             continue
@@ -42,19 +44,23 @@ def _num_values(text: str, table_scale: float = 1e6, dollars_only: bool = False)
             continue
         if dollars_only and not dollar:
             continue
-        if unit in ("%", "percent", "basis points", "bps"):
-            out.add(round(v, 4)); continue
-        scale = _UNIT.get(unit, 1.0)
-        out.add(v * scale)
+        if unit in ("%", "percent"):
+            out.add((_PCT, round(v, 4))); continue
+        if unit in ("basis points", "bps"):
+            out.add((_BPS, round(v, 4))); continue
+        cls = _USD if dollar else _COUNT
+        out.add((cls, v * _UNIT.get(unit, 1.0)))
         if dollar and not unit and v >= 1000:
-            out.add(v * table_scale)
+            out.add((cls, v * table_scale))
     return out
 
 
-def _nums_match(a: set[float], b: set[float], tol: float = 0.01) -> bool:
-    """Exact for small numbers (percentages, basis points), 1% tolerance for dollar magnitudes (rounding on the
-    call)."""
-    return any(x == y or (x >= 1e5 and abs(x - y) / x <= tol) for x in a for y in b)
+def _nums_match(a: set[tuple[str, float]], b: set[tuple[str, float]], tol: float = 0.01) -> bool:
+    """True when 2 numbers of the same unit class agree: exact for percentages and basis points, 1% tolerance for
+    magnitudes of 100,000 or more, dollars and counts alike (rounding on the call), exact below that."""
+    big = {_USD, _COUNT}   # "21.9 billion" spoken matches "$ 21,870" (millions) in a release table
+    return any((cx == cy and x == y) or (cx in big and cy in big and x >= 1e5 and abs(x - y) / x <= tol)
+               for cx, x in a for cy, y in b)
 
 
 def _words(s: str) -> set[str]:

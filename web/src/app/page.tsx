@@ -1,6 +1,7 @@
 // Library page: every processed call grouped by sector, as compact cards with the call's move against its sector
 // ETF, the top moment and the call's themes. Filter by ticker, company, quarter or sector, or by 1 theme with the chips
 // under the header, and sort by date or move size. j / k select a card, Enter opens it, / filters (LibraryKeys).
+import type { Metadata } from "next";
 import Link from "next/link";
 import LibraryKeys from "@/components/library-keys";
 import { listCalls } from "@/lib/data";
@@ -11,6 +12,7 @@ import {
 import type { CallSummary } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Call library | CallMoves" };
 
 const SORTS = { date: "Newest", call: "Biggest call move", moment: "Biggest top moment" } as const;
 type Sort = keyof typeof SORTS;
@@ -119,7 +121,8 @@ export default async function Library({ searchParams }: PageProps<"/">) {
           <h1 className="text-2xl leading-tight">Call library</h1>
           <p className="text-sm text-muted">
             {all.length} earnings calls. Each card shows the stock&rsquo;s move against its sector ETF over the call
-            and the statement just before its biggest abnormal minute.
+            and the statement just before its biggest abnormal minute.{" "}
+            <Link href="/about" className="text-accent underline underline-offset-2">How to read CallMoves</Link>
           </p>
         </div>
         <form className="flex flex-wrap gap-2 text-sm w-full sm:w-auto">

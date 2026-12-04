@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from conftest import T0, meta
 
-from callmoves.claims import extract_claims_rules
+from callmoves.claims import NUMBER, extract_claims_rules
 from callmoves.models import Claim, Part, Segment
 from callmoves.novelty import _num_values, _nums_match, judge_novelty_rules
 from callmoves.transcript import (
@@ -194,3 +194,27 @@ def test_asr_quality_counts_gaps_and_near_empty_segments_as_thin_time():
     assert asr_quality(late)["asr_thin_s"] == 600.5   # hold music: 1 long gap
     dropped = [*sound[:5], {"t0_ms": 30_000, "t1_ms": 352_000, "text": "tens of billions,"}]
     assert asr_quality(dropped)["asr_thin_s"] == 322.0 >= RETRY_THIN_S   # the filter kept 3 words of 5 minutes
+
+
+def test_numbers_match_only_within_their_unit_class():
+    release = "Operating margin was 18% and earnings were $2.10 per diluted share."
+    c = Claim(claim_id=0, seg_id=0, speaker="CFO", quote="Operating margin expanded 18 basis points.", metric="m",
+              kind="result", ts=None)
+    assert judge_novelty_rules(c, release, "").novel
+    c2 = c.model_copy(update={"quote": "Operating margin was 18%."})
+    assert not judge_novelty_rules(c2, release, "").novel
+    c3 = c.model_copy(update={"quote": "Capex was $2.1 for the year, up 2.1 percent."})
+    assert judge_novelty_rules(c3, "Net income rose 2.1 percent.", "").novel is False   # pct matches pct
+    assert judge_novelty_rules(c3, "Earnings were $2.10 per diluted share.", "").matched_text.startswith("Earnings")
+    assert not _nums_match(_num_values("up 18%"), _num_values("an $18 fee"))
+    assert _nums_match(_num_values("$21.9 billion"), _num_values("$21.8 billion"))   # 1% on dollar magnitudes
+
+
+def test_number_regex_needs_a_real_unit_after_the_dollar_figure():
+    def val(s):
+        return NUMBER.search(s).group(0).strip()
+    assert val("it cost $3 more") == "$3"
+    assert [val(f"${u}") for u in ("3 million", "3 billion", "3bn", "3mn", "3m", "3B", "3k")] == [
+        "$3 million", "$3 billion", "$3bn", "$3mn", "$3m", "$3B", "$3k"]
+    assert _num_values("$3 more") == {("usd", 3.0)}
+    assert _num_values("$3bn") == {("usd", 3e9)}

@@ -41,7 +41,7 @@ export type SubmitResult = { ok: true; id: string } | { ok: false; code: ErrorCo
  * The offset is that of the given date, so daylight saving is handled. Any other value passes through unchanged,
  * and `invalid` then requires it to carry its own offset.
  */
-function easternToIso(local: string): string {
+export function easternToIso(local: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
   if (!m) return local;
   const [y, mo, d, h, mi] = m.slice(1).map(Number);
@@ -60,7 +60,7 @@ function easternToIso(local: string): string {
  * Returns the code of the first problem with a trimmed submission, or null. Mirrors the CHECK constraints in
  * db/schema.sql.
  */
-function invalid(s: Record<string, string>): ErrorCode | null {
+export function invalid(s: Record<string, string>): ErrorCode | null {
   const https = (u: string) => !u || (/^https:\/\/\S+$/.test(u) && u.length <= 500);
   if (!/^[A-Z][A-Z.]{0,5}$/.test(s.ticker)) return "ticker";
   if (!/^Q[1-4]-20\d{2}$/.test(s.quarter)) return "quarter";

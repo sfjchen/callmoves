@@ -6,7 +6,7 @@ import LabelView from "@/components/label-view";
 import { FLAGS, keyOk, labeledIds, queueOrder } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Label · CallMoves", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Label | CallMoves", robots: { index: false, follow: false } };
 
 /**
  * Renders the next unlabeled flag in queue order with the user's progress, or a done note, and 404s without the key.

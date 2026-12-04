@@ -28,6 +28,8 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 cd ../web
 npm install
 npm run dev        # http://localhost:3000
+npm test           # unit tests and checks on every shipped call JSON
+npm run build && npm run e2e   # Playwright smoke and axe accessibility checks on next start
 ```
 
 Every call folder in `pipeline/data/` and the fixture ship with bars and cached Claude output (`llm_claims.json`), so a rerun needs no key. Keys go in `pipeline/.env`, each optional:
@@ -37,6 +39,9 @@ Every call folder in `pipeline/data/` and the fixture ship with bars and cached 
 - `ALPHA_VANTAGE_KEY`: analyst consensus (25 requests a day), otherwise no consensus.
 - `HF_TOKEN`: audio upload (`ingest --upload`) and the pyannote speaker model.
 - `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`: publishing, the worker.
+- `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`: transcription and diarization on a Modal GPU. `SEC_USER_AGENT`: the contact header SEC EDGAR requires.
+
+The web app's keys (`SUPABASE_ANON_KEY`, `SUBMIT_SALT`, `LABEL_KEY` and the 2 above) are listed in `web/.env.example`. Architecture and dated design decisions are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Eval
 

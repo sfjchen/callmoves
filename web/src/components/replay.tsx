@@ -39,7 +39,9 @@ type Point = { t: number; cum: number; vol_mult: number; flagged: boolean };
 function recordGuess(id: string, right: boolean): { scored: boolean; k: number; n: number } {
   let prev: Record<string, boolean> = {};
   try {
-    prev = JSON.parse(decodeURIComponent(document.cookie.match(/(?:^|; )cm_guesses=([^;]*)/)?.[1] ?? "{}"));
+    const raw: unknown = JSON.parse(decodeURIComponent(
+      document.cookie.match(/(?:^|; )cm_guesses=([^;]*)/)?.[1] ?? "{}"));
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) prev = raw as Record<string, boolean>;
   } catch { /* a malformed cookie starts the score over */ }
   const scored = !(id in prev);
   const s = scored ? { ...prev, [id]: right } : prev;
@@ -369,6 +371,12 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
             ))}
           </span>
         )}
+        {est.some((e) => e.basis === "after_call") && (
+          <p className="basis-full text-xs text-muted">
+            * Consensus taken after the call, so it already reflects it. Shown for context, never used to score a
+            claim.
+          </p>
+        )}
       </div>
 
       {guess && (
@@ -377,7 +385,8 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
             <>
               <p className="text-[15px] leading-snug">
                 <span className="font-semibold">Guess the move.</span> At {clock(new Date(start + guess.ms))} ET{" "}
-                {shortSpeaker(guess.speaker, guess.name)} said &ldquo;{clip(guess.quote, 160)}&rdquo;. Over the next 5
+                {shortSpeaker(guess.speaker, guess.name)} said
+                &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;. Over the next 5
                 minutes, did {data.call.ticker} beat or trail {guess.bench}?
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">

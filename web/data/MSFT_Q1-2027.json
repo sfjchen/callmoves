@@ -10397,7 +10397,7 @@
    "vol_mult": 11.742214891203222,
    "nearest_flag_min": 0.0,
    "score": 0.2790251157631496,
-   "confidence": "high",
+   "confidence": "medium",
    "pre_move": true,
    "section": "prepared",
    "question": null,
@@ -10512,6 +10512,8 @@
   "gpu": null,
   "gpu_s": null,
   "gpu_usd": null,
+  "asr_wpm": null,
+  "asr_thin_s": null,
   "claude_s": 8.0,
   "claude_backend": "cli",
   "claude_tokens": {

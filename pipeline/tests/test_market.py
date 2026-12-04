@@ -114,6 +114,7 @@ def test_open_reaction_is_the_sector_adjusted_move_to_the_next_open():
     assert r["from_ts"] == PRIOR_CLOSE + timedelta(minutes=59)
     assert r["to_ts"] == NEXT_OPEN + timedelta(minutes=market.OPEN_WINDOW_MIN)
     assert abs(r["ret"] - 0.03) < 1e-9 and abs(r["etf_ret"] - 0.005) < 1e-9 and abs(r["adj_ret"] - 0.025) < 1e-9
+    assert r["adj_ret"] == r["ret"] - r["etf_ret"]   # the card shows all 3, so they must reconcile
 
 
 def test_open_reaction_is_none_when_the_stock_traded_during_the_call():

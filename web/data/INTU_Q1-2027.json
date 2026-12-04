@@ -7734,7 +7734,80 @@
   79
  ],
  "open_reaction": null,
- "estimates": [],
+ "estimates": [
+  {
+   "period": "Q1 FY2027",
+   "period_end": "2026-10-31",
+   "role": "reported",
+   "metric": "eps",
+   "consensus": 2.47,
+   "actual": 2.91,
+   "surprise_pct": 0.1781376518218623,
+   "as_of": "2026-11-19",
+   "basis": "at_report",
+   "source": "alphavantage"
+  },
+  {
+   "period": "Q1 FY2027",
+   "period_end": "2026-10-31",
+   "role": "reported",
+   "metric": "revenue",
+   "consensus": 4305825900.0,
+   "actual": 4354000000.0,
+   "surprise_pct": 0.011188120727315055,
+   "as_of": "2026-12-04",
+   "basis": "after_call",
+   "source": "alphavantage"
+  },
+  {
+   "period": "Q2 FY2027",
+   "period_end": "2027-01-31",
+   "role": "next_quarter",
+   "metric": "eps",
+   "consensus": 3.8542,
+   "actual": null,
+   "surprise_pct": null,
+   "as_of": "2026-11-04",
+   "basis": "before_call",
+   "source": "alphavantage"
+  },
+  {
+   "period": "Q2 FY2027",
+   "period_end": "2027-01-31",
+   "role": "next_quarter",
+   "metric": "revenue",
+   "consensus": 4945796670.0,
+   "actual": null,
+   "surprise_pct": null,
+   "as_of": "2026-12-04",
+   "basis": "after_call",
+   "source": "alphavantage"
+  },
+  {
+   "period": "FY2027",
+   "period_end": "2027-07-31",
+   "role": "full_year",
+   "metric": "eps",
+   "consensus": 23.3405,
+   "actual": null,
+   "surprise_pct": null,
+   "as_of": "2026-11-04",
+   "basis": "before_call",
+   "source": "alphavantage"
+  },
+  {
+   "period": "FY2027",
+   "period_end": "2027-07-31",
+   "role": "full_year",
+   "metric": "revenue",
+   "consensus": 23144744720.0,
+   "actual": null,
+   "surprise_pct": null,
+   "as_of": "2026-12-04",
+   "basis": "after_call",
+   "source": "alphavantage"
+  }
+ ],
  "stats": {
   "audio_min": 59.1,
   "ingest_s": 264.0,

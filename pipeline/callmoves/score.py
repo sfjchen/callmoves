@@ -38,10 +38,11 @@ def timing_weight(minutes_to_flag: float) -> float:
     return math.exp(-minutes_to_flag / TIMING_SCALE_MIN)
 
 
-def confidence(novel: bool, adj_ret: float, vol_mult: float, minutes_to_flag: float) -> str:
+def confidence(novel: bool, adj_ret: float, vol_mult: float, minutes_to_flag: float, pre_move: bool = False) -> str:
     """How much to trust the association. Attribution is uncertain by nature, so the top label is 'high', never
-    'certain'."""
-    if novel and abs(adj_ret) >= 0.004 and vol_mult >= 3 and minutes_to_flag <= 2:
+    'certain'. A pre_move statement (the price event began before its minute) is capped at 'medium', since prices
+    may have shaped what was said."""
+    if novel and abs(adj_ret) >= 0.004 and vol_mult >= 3 and minutes_to_flag <= 2 and not pre_move:
         return "high"
     if novel and abs(adj_ret) >= 0.002 and minutes_to_flag <= 5:
         return "medium"
@@ -129,7 +130,8 @@ def rank_moments(claims: list[Claim], segments: list[Segment], bars: pd.DataFram
             vs_consensus_pct=c.vs_consensus_pct, consensus_role=c.consensus_role, pre_move=pre_move,
             section="qa" if in_qa else "prepared", question=asked[-1].text[:QUESTION_CHARS] if asked else None,
             score=score,
-            confidence="low" if reaction else confidence(market_relevant(c), w["adj_ret"], w["vol_mult"], dist),
+            confidence="low" if reaction else
+                confidence(market_relevant(c), w["adj_ret"], w["vol_mult"], dist, pre_move),
         ))
         if len(moments) == top_n:
             break

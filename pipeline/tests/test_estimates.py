@@ -28,6 +28,9 @@ def test_alpha_vantage_reported_quarter_comes_from_the_earnings_row_reported_on_
     assert abs(r.surprise_pct + 0.03 / 21.9) < 1e-9
     assert rows[("next_quarter", "eps")].consensus == 1.7 and rows[("full_year", "eps")].period == "FY2026"
 
+    late = [dict(q[0], reportedDate="2026-10-15")]   # dated after the call: not the call's report
+    assert not any(e.basis == "at_report" for e in normalize_av(est, late, CALL, FETCHED, {(2026, 9): 21.87e9}))
+
 
 def test_alpha_vantage_apple_maps_the_september_quarter_to_q4_and_drops_its_mislabeled_revenue_row():
     av = json.loads((Path(__file__).parent.parent / "fixtures" / "av_aapl_q4_2026.json").read_text())

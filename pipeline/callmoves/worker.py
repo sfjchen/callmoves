@@ -25,6 +25,7 @@ import httpx
 from dotenv import load_dotenv
 
 from . import ingest
+from .docs import is_pdf, load_doc
 from .market import ET
 from .publish import db_client, publish
 from .run import run
@@ -32,6 +33,7 @@ from .run import run
 TABLE = "callmoves_submissions"
 MAX_AUDIO_MB = 400            # a 2-hour call at 128 kbps is about 115 MB
 MAX_DOC_MB = 30
+MIN_RELEASE_CHARS = 500       # a shorter extraction is an image-only PDF or a script-rendered page, not a release
 DOC_SUFFIX = {"application/pdf": ".pdf", "text/html": ".html", "text/plain": ".txt"}
 MAX_REDIRECTS = 5
 UA = "CallMoves worker (github.com/sfjchen/callmoves)"
@@ -53,7 +55,8 @@ def download(url: str, dst: Path, max_mb: int) -> Path:
     """Streams url to dst with a size cap and returns the path. Redirects are followed by hand, at most
     MAX_REDIRECTS, so each hop gets the public_https check. A document's suffix comes from its content type, since
     docs.load_doc picks the parser by suffix and IR links often have none. SEC EDGAR refuses requests without a
-    contact User-Agent, so sec.gov gets SEC_USER_AGENT."""
+    contact User-Agent, so sec.gov gets SEC_USER_AGENT. A file that starts with %PDF- is saved as .pdf whatever its
+    content type, since hosts serve PDFs as application/octet-stream."""
     target = public_https(httpx.URL(url))
     with httpx.Client(timeout=120) as client:
         for _ in range(MAX_REDIRECTS + 1):
@@ -79,6 +82,8 @@ def download(url: str, dst: Path, max_mb: int) -> Path:
                     f.write(chunk)
         finally:
             r.close()
+    if is_pdf(dst) and dst.suffix != ".pdf":
+        dst = dst.replace(dst.with_suffix(".pdf"))
     return dst
 
 
@@ -89,6 +94,9 @@ def process(sub: dict, root: Path) -> str:
     raw, out = root / "raw" / folder, root / "data" / folder
     raw.mkdir(parents=True, exist_ok=True)
     release = download(sub["release_url"], raw / "release.html", MAX_DOC_MB)   # documents first: they fail fast
+    if len(load_doc(release).strip()) < MIN_RELEASE_CHARS:
+        raise ValueError("the earnings release has no readable text (scanned PDF or page that needs JavaScript), "
+                         "so every claim would look new")
     prior = download(sub["prior_url"], raw / "prior.html", MAX_DOC_MB) if sub.get("prior_url") else None
     audio = download(sub["audio_url"], raw / "call.audio", MAX_AUDIO_MB)
     args = ["--ticker", sub["ticker"], "--quarter", sub["quarter"], "--etf", sub["etf"],
@@ -129,9 +137,12 @@ def main() -> int:
     try:
         call_id = process(sub, root)
     except Exception as e:  # noqa: BLE001 - any failure is recorded on the row, the submitter sees it on /submit
-        db.table(TABLE).update({"finished_at": datetime.now(UTC).isoformat(), "status": "failed",
-                                "error": f"{type(e).__name__}: {e}"[:300]}).eq("id", sub["id"]).execute()
         print(f"failed: {e}", file=sys.stderr)
+        try:
+            db.table(TABLE).update({"finished_at": datetime.now(UTC).isoformat(), "status": "failed",
+                                    "error": f"{type(e).__name__}: {e}"[:300]}).eq("id", sub["id"]).execute()
+        except Exception as e2:  # noqa: BLE001 - the stale-row sweep in callmoves_claim_submission retires the row
+            print(f"could not record the failure: {type(e2).__name__}: {e2}"[:300], file=sys.stderr)
         return 1
     db.table(TABLE).update({"finished_at": datetime.now(UTC).isoformat(), "status": "done", "call_id": call_id,
                             "error": None}).eq("id", sub["id"]).execute()

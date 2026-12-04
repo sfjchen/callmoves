@@ -12,7 +12,7 @@ dependencies = [
 asr = ["faster-whisper>=1.0"]
 diarize = ["pyannote.audio>=4.0"]
 gpu = ["modal>=1.6"]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "hypothesis>=6.170"]
 
 [project.scripts]
 callmoves = "callmoves.run:main"
