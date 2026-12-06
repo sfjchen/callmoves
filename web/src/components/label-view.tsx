@@ -9,12 +9,14 @@ import { useEffect, useRef, useState } from "react";
 import type { LabelFlag } from "@/lib/labels";
 import { clock, PAL } from "@/lib/format";
 import { usePageKeys } from "@/lib/hotkeys";
+import { setStored, useStored } from "@/lib/local";
 import { KEYMAP } from "@/lib/keymap";
 
 const KINDS = KEYMAP.label.filter((a) => ["none", "release", "market", "other"].includes(a.id));
 const CONF = { 1: "guess", 2: "plausible", 3: "clear" } as const;
 const GOAL = 30;                  // flags I aim to label for the report's human tier
 const LAST = "cm_label_last";     // sessionStorage key of the last saved flag, for undo
+const HELP = "cm_label_help";     // localStorage key, "0" once I hide the guide
 // numbers only: bolding guidance words would echo CallMoves' claim extractor and nudge the blind answer
 const NUM = /(\$?\d[\d,.]*\s?(?:%|percent|basis points|bps|billion|million|bn|mn|[bmk]\b)?)/gi;
 const SPK: Record<string, [string, string]> = { Management: ["Mgmt", "bg-mark-bg text-mark"],
@@ -66,7 +68,7 @@ export default function LabelView({ flag, k, done, total, offset, prior }: {
   const [conf, setConf] = useState<1 | 2 | 3>((prior?.confidence as 1 | 2 | 3) ?? 2);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [help, setHelp] = useState(false);
+  const help = useStored(HELP) !== "0";   // the guide shows until I hide it, remembered across visits
   const list = useRef<HTMLOListElement>(null);
   const base = `/label?k=${encodeURIComponent(k)}`;
 
@@ -156,19 +158,35 @@ export default function LabelView({ flag, k, done, total, offset, prior }: {
       <div className="flex flex-wrap items-baseline gap-x-3 text-xs text-muted mb-1">
         <span><kbd>j</kbd>/<kbd>k</kbd> select · <kbd>Enter</kbd> save · <kbd>s</kbd> skip · <kbd>u</kbd> back ·
           click a sentence to save it</span>
-        <button className="underline ml-auto" onClick={() => setHelp(!help)}>{help ? "Hide" : "How to decide"}</button>
+        <button className="underline ml-auto" onClick={() => setStored(HELP, help ? "0" : "1")}>
+          {help ? "Hide the guide" : "Show the guide"}</button>
       </div>
       {help && (
-        <ol className="card mb-2 list-decimal pl-8 pr-3 py-2 text-sm space-y-0.5">
-          <li>ETF moved at least half as much the same way: <b>m</b>, unless 1 sentence clearly broke the stock
-            away.</li>
-          <li>Only sentences before the move can cause it. Nothing before it fits and the call just opened:
-            <b>r</b>.</li>
-          <li>Pick new, specific news: a guidance change, a number not in the release, a surprising Q&amp;A answer.</li>
-          <li>Welcome, safe harbor, thanks, restating the release are not causes. Nothing stands out: <b>n</b>.</li>
-          <li>Confidence: <b>1</b> guess, <b>2</b> plausible, <b>3</b> clear. Unsure between 2 sentences: pick 1,
-            use 1.</li>
-        </ol>
+        <div className="card mb-2 grid gap-x-6 gap-y-1 px-3 py-2 text-sm md:grid-cols-2">
+          <div>
+            <p className="font-medium mb-0.5">Decide in this order (about 30 s)</p>
+            <ol className="list-decimal pl-5 space-y-0.5">
+              <li>Top line: {flag.etf} moved half as much or more the same way? Press <b>m</b>, unless 1 sentence
+                clearly broke the stock away.</li>
+              <li>Read the 1 to 2 minutes above the grey bar. The cause is almost always there.</li>
+              <li>Pick new, specific news: a guidance number or change, a figure the release did not have, a
+                surprising Q&amp;A answer. Bold marks the numbers.</li>
+              <li>Welcome, safe harbor, thanks and restating the release are not causes. Nothing fits: <b>n</b>.</li>
+              <li>Call just opened and nothing fits: <b>r</b> (still reacting to the release).</li>
+            </ol>
+          </div>
+          <div>
+            <p className="font-medium mb-0.5">Answers and keys</p>
+            <ul className="space-y-0.5">
+              <li><kbd>j</kbd> <kbd>k</kbd> pick a sentence, <kbd>Enter</kbd> saves it (or click it)</li>
+              <li><kbd>n</kbd> none · <kbd>r</kbd> release · <kbd>m</kbd> market or sector · <kbd>o</kbd> other</li>
+              <li>Confidence first: <kbd>1</kbd> guess · <kbd>2</kbd> plausible (default) · <kbd>3</kbd> clear.
+                Torn between 2 sentences: pick 1, press 1.</li>
+              <li><kbd>s</kbd> skip for now · <kbd>u</kbd> reopen the last saved flag to change it</li>
+              <li>Every answer saves at once. Stop any time, {GOAL} is enough for the report.</li>
+            </ul>
+          </div>
+        </div>
       )}
       <ol ref={list} className="card divide-y divide-line max-h-[50vh] overflow-y-auto">
         {flag.sentences.map((s, i) => {
