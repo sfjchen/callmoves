@@ -196,7 +196,6 @@ export default function Replay({ data: initial, initialRank, guess }: {
       !(guess && !full && data.qa_start_ms > guess.ms) ? data.qa_start_ms : null;
   const flaggedCount = data.bars.filter((b) => b.flagged).length;
   const est = (data.estimates ?? []).filter((e) => e.role === "reported");
-  const lead = data.moments[0];
   const top = topMoment(data);
   // up to 2 turns in the 5 minutes before the top quote, so its lead-up reads in context
   const before = useMemo(() => top ? data.segments.filter((x) => x.seg_id < top.seg_id &&
@@ -255,7 +254,7 @@ export default function Replay({ data: initial, initialRank, guess }: {
   function run(id: string, key: string): boolean {
     const a = audioRef.current;
     const idx = active ? data.segments.indexOf(active) : -1;
-    const m = activeMoment ?? lead;
+    const m = activeMoment ?? top;
     const go = (ms: number | undefined) => {
       if (ms === undefined) return false;
       seek(ms);
@@ -384,7 +383,7 @@ export default function Replay({ data: initial, initialRank, guess }: {
       const r = await fetch(`/api/calls/${data.summary.id}`);
       if (!r.ok) throw new Error(`status ${r.status}`);
       const c = (await r.json()) as CallOutput;
-      const right = up === c.moments[0].adj_ret_5m > 0;
+      const right = up === (topMoment(c)?.adj_ret_5m ?? 0) > 0;
       setResult({ right, ...recordGuess(c.summary.id, right) });
       setFull(c);
     } catch {
@@ -455,7 +454,7 @@ export default function Replay({ data: initial, initialRank, guess }: {
           <blockquote className="mt-2 border-l-2 border-line pl-3 text-base italic leading-snug text-ink">
             &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;
           </blockquote>
-          {!result ? (
+          {!result || !top ? (
             <>
               <ul className="mt-3 flex flex-col gap-1.5 text-sm" aria-label="Going in">
                 {chips.map((c) => (
@@ -486,9 +485,9 @@ export default function Replay({ data: initial, initialRank, guess }: {
               <p className={`text-xl font-semibold ${result.right ? "text-up" : "text-down"}`}>
                 {result.right ? "Right." : "Wrong."}{" "}
                 <span className="text-ink">
-                  {data.call.ticker} {lead.adj_ret_5m > 0 ? "beat" : "trailed"} {guess.bench} by{" "}
-                  <span className={`tabular ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
-                    {GLYPH[dir(lead.adj_ret_5m)]} {(Math.abs(lead.adj_ret_5m) * 100).toFixed(2)}%</span>{" "}
+                  {data.call.ticker} {top.adj_ret_5m > 0 ? "beat" : "trailed"} {guess.bench} by{" "}
+                  <span className={`tabular ${DIR_TEXT[dir(top.adj_ret_5m)]}`}>
+                    {GLYPH[dir(top.adj_ret_5m)]} {(Math.abs(top.adj_ret_5m) * 100).toFixed(2)}%</span>{" "}
                   over the next 5 minutes.
                 </span>
               </p>
@@ -779,7 +778,7 @@ export default function Replay({ data: initial, initialRank, guess }: {
           )}
           {data.context && !data.open_reaction && (
             <Comps ctx={data.context} ticker={data.call.ticker} start={data.call.call_start} end={data.call_end}
-              moment={activeMoment ?? lead} />
+              moment={activeMoment ?? top} />
           )}
         </section>}
 

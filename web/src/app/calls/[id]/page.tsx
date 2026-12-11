@@ -7,7 +7,7 @@ import { getCall } from "@/lib/data";
 import type { Bar, CallOutput, Context, Segment } from "@/lib/types";
 import { dir, shortQuarter } from "@/lib/format";
 import { barsBefore, contextBefore, cutMs, knownEstimates } from "@/lib/guess";
-import { benchName, momentLine, NO_MOMENT, sharedMoment } from "@/lib/share";
+import { benchName, momentLine, NO_MOMENT, sharedMoment, topMoment } from "@/lib/share";
 import Replay from "@/components/replay";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +66,7 @@ export default async function CallPage({ params, searchParams }: PageProps<"/cal
   const sp = await searchParams;
   const call = await getCall(id);
   if (!call) notFound();
-  const top = call.moments[0];
+  const top = topMoment(call); // the moment the library card and /guess pick
   if (sp.guess === "1" && top && !call.open_reaction && dir(top.adj_ret_5m) !== "flat") {
     const cut = cutMs(call, top);
     const data = strip(call, (b) => barsBefore([b], cut).length > 0, (s) => s.t0_ms <= top.t0_ms,

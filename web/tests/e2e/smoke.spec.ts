@@ -2,6 +2,7 @@
 // main content, and has no serious or critical axe violation (WCAG 2.1 A and AA).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { topMoment } from "@/lib/share";
 
 const CALL = "WFC_Q3-2026";
 
@@ -60,7 +61,8 @@ test("? opens the shortcut list on the replay", async ({ page, isMobile }) => {
 test("guess mode sends nothing spoken after the cut", async ({ request }) => {
   const html = await (await request.get(`/calls/${CALL}?guess=1`)).text();
   const full = await (await request.get(`/api/calls/${CALL}`)).json();
-  const cut = full.moments[0].t0_ms;
+  const top = topMoment(full)!;
+  const cut = top.t0_ms;
   const seg = full.segments as { t0_ms: number; text: string }[];
   const before = seg.filter((s) => s.t0_ms <= cut).map((s) => s.text);
   // short or repeated lines ("Thank you.") also occur before the cut, so only check long, unique ones
@@ -69,7 +71,6 @@ test("guess mode sends nothing spoken after the cut", async ({ request }) => {
   expect(later.length).toBeGreaterThan(0);
   for (const s of later) expect(html).not.toContain(s.text.slice(0, 60));
   // the top moment's own return and every after_call consensus stay out of the page too
-  const top = full.moments[0];
   for (const k of ["adj_ret_5m", "ret_5m", "etf_ret_5m"] as const) {
     if (String(top[k]).length > 6) expect(html).not.toContain(String(top[k])); // skips a bare 0
   }
