@@ -16,12 +16,14 @@ const PROBLEM: [string, string][] = [
 ];
 
 // The 4 strongest rows of the comparison. Cells read Yes, No, or a short qualifier, so the table works without color.
-const TOOLS = ["Transcripts", "AI summaries", "Charting", "CallMoves"];
-const DIFFS: [string, string[]][] = [
-  ["Words and price on 1 clock", ["No", "No", "No", "Yes"]],
-  ["Move measured against the sector ETF", ["No", "No", "Manual", "Yes"]],
-  ["Starts from the price, not the words", ["No", "No", "Price only", "Yes"]],
-  ["Verbatim quotes, checked", ["Full text", "Paraphrased", "No", "Yes"]],
+// The tools people use today to follow an earnings call: [kind, examples, what it gives, what it misses].
+const ALTS: [string, string, string, string][] = [
+  ["Terminals", "Bloomberg, FactSet", "Transcript, chart and news", "Separate screens, lined up by hand"],
+  ["Earnings apps", "Quartr, Seeking Alpha", "Call audio with the transcript",
+    "No minute-by-minute price beside the words"],
+  ["AI summaries", "AlphaSense, ChatGPT", "What sounded important",
+    "Not what the market reacted to, often paraphrased"],
+  ["Charts", "TradingView, Yahoo Finance", "The price, minute by minute", "Not what was said at that minute"],
 ];
 
 const TRY: [string, string, string][] = [
@@ -155,24 +157,33 @@ export default function Demo() {
       </div>
 
       <h2 id="differs" className="mt-10 text-2xl scroll-mt-4">Why it&apos;s different</h2>
+      <p className="mt-1 text-sm text-muted">Compared with what people use today to follow a call.</p>
       <div className="card mt-3 overflow-x-auto p-2" tabIndex={0} role="region"
-        aria-label="How CallMoves differs, table">
-        <table className="w-full min-w-[32rem] border-collapse text-sm">
+        aria-label="CallMoves compared with other tools, table">
+        <table className="w-full min-w-[30rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line text-left">
-              <th scope="col" className="px-3 py-2 font-semibold">Feature</th>
-              {TOOLS.map((t) => <th key={t} scope="col" className={`px-3 py-2 font-semibold ${t === "CallMoves" ?
-                "bg-mark-bg" : ""}`}>{t}</th>)}
+              {["Today", "Gives you", "Misses"].map((h) => <th key={h} scope="col" className="px-3 py-2 font-semibold">
+                {h}</th>)}
             </tr>
           </thead>
           <tbody>
-            {DIFFS.map(([f, cells]) => (
-              <tr key={f} className="border-b border-rule last:border-0">
-                <th scope="row" className="px-3 py-2 text-left font-normal">{f}</th>
-                {cells.map((c, i) => <td key={i} className={`px-3 py-2 ${i === 3 ? "bg-mark-bg font-semibold text-up" :
-                  c === "No" ? "text-muted" : ""}`}>{c}</td>)}
+            {ALTS.map(([k, ex, gives, misses]) => (
+              <tr key={k} className="border-b border-rule">
+                <th scope="row" className="px-3 py-2 text-left align-top">
+                  <span className="font-semibold">{k}</span>
+                  <span className="block text-xs font-normal text-muted">{ex}</span>
+                </th>
+                <td className="px-3 py-2 align-top">{gives}</td>
+                <td className="px-3 py-2 align-top text-down">{misses}</td>
               </tr>
             ))}
+            <tr className="bg-mark-bg">
+              <th scope="row" className="px-3 py-2.5 text-left font-semibold text-brand">CallMoves</th>
+              <td className="px-3 py-2.5 font-semibold">Words, audio and price on 1 clock</td>
+              <td className="px-3 py-2.5 font-semibold text-up">Ranks what was said when the stock moved, quotes
+                checked word for word</td>
+            </tr>
           </tbody>
         </table>
       </div>
