@@ -22,5 +22,5 @@ export const DEMO = {
 } as const;
 
 // docs/EVAL.md "Cost and speed": medians over the 73 of 91 calls with both GPU and Claude cost recorded
-// (callmoves-stats-2a7e15d-20261210-2006.log).
+// (callmoves-stats-0299f06-20261210-2043.log).
 export const COST = { usd: "$0.45", min: "7.5" } as const;

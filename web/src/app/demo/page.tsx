@@ -76,7 +76,7 @@ function PriceFig() {
   );
 }
 
-// Median 10-minute move in units of a normal move, panel log callmoves-panel-robust-43d6428-20261210-1716.
+// Median 10-minute move in units of a normal move, panel log callmoves-panel-robust-0299f06-20261210-2029.
 const RATIO: [string, number, string][] = [["Waiting for the call", 2.35, PAL.faint], ["During the call", 3.62,
   PAL.brand]];
 
@@ -110,8 +110,8 @@ const CORE: [string, string, () => React.ReactElement, [string, string]][] = [
 ];
 
 // Numbers match the logs: 1.5x is the median in-call move over the median waiting move (3.62 /
-// 2.35, callmoves-panel-robust-43d6428-20261210-1716), 73% the last-sentence baseline's precision at 5 against
-// the 2 model raters, 60% the ranking's (callmoves-labels-report-2a7e15d-20261210-2006).
+// 2.35, callmoves-panel-robust-0299f06-20261210-2029), 73% the last-sentence baseline's precision at 5 against
+// the 2 model raters, 60% the ranking's (callmoves-labels-report-0299f06-20261210-2028).
 const STATS: [string, string][] = [
   ["1.5x", "bigger price moves during the call than before it (432 calls)"],
   ["Not proven", "which single sentence moved the price"],
