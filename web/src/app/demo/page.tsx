@@ -1,13 +1,14 @@
 // Demo page ("How it works"): the whole story in 1 scroll for a first-time visitor and for the owner's live demo.
-// Order: the problem as 3 tiles, the narrated demo video (#video), 1 real example, the pipeline diagram, how
-// CallMoves differs, ways in, the research numbers, the design choices by area (Under the hood, #tech) and a
-// collapsed glossary. Short labels and big numbers, no paragraphs. /about redirects here, and other pages link to #differs.
+// Order: the problem as 3 tiles, the narrated demo video (#video), 1 real example, the pipeline diagram, the 3 core
+// steps with figures (#core), how CallMoves differs, ways in, the research numbers, the design choices by area (Under
+// the hood, #tech) and a collapsed glossary. Short labels and big numbers, no paragraphs. /about redirects here, and
+// other pages link to #differs.
 import type { Metadata } from "next";
 import Link from "next/link";
 import Diagram from "@/components/diagram";
 import { MiniChart } from "@/components/hero";
 import { DEMO } from "@/lib/demo";
-import { dir, DIR_TEXT, pct } from "@/lib/format";
+import { dir, DIR_TEXT, PAL, pct } from "@/lib/format";
 
 export const metadata: Metadata = { title: "How it works | CallMoves" };
 
@@ -33,6 +34,85 @@ const TRY: [string, string, string][] = [
   ["/guess", "Guess the move", "Beat or trail its sector?"],
   ["/", "Browse the library", "Real earnings calls"],
   ["/submit", "Submit a call", "Paste an audio link"],
+];
+
+// The 3 core steps' figures. Speaker lanes are an illustration of diarization output, not a real call's turns.
+const LANES: [string, string, [number, number][]][] = [
+  ["Operator", PAL.faint, [[0, 6], [118, 124], [196, 202]]],
+  ["CEO", PAL.mark, [[6, 70], [150, 176]]],
+  ["CFO", PAL.brand, [[70, 118], [208, 240]]],
+  ["Analyst", "#006cb8", [[124, 150], [176, 196], [202, 208]]],
+];
+
+/**
+ * Draws diarization as speaker lanes: who spoke when, on the call's clock.
+ */
+function SpeakersFig() {
+  return (
+    <svg viewBox="0 0 300 120" className="block w-full h-auto" aria-hidden>
+      {LANES.map(([who, c, segs], i) => (
+        <g key={who}>
+          <text x={0} y={22 + i * 26} fontSize={11} fill={PAL.muted}>{who}</text>
+          <line x1={56} x2={296} y1={18 + i * 26} y2={18 + i * 26} stroke={PAL.rule} />
+          {segs.map(([a, b]) => <rect key={a} x={56 + a} y={11 + i * 26} width={b - a} height={14} rx={3}
+            fill={c} />)}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * Draws price matching on the real Wells Fargo minutes around 10:31: the move vs XLF, the flagged minute and the
+ * shaded 5 minutes of talk before it.
+ */
+function PriceFig() {
+  const pts = DEMO.bp.slice(20, 42), f = DEMO.flag - 20, lo = Math.min(...pts), hi = Math.max(...pts);
+  const x = (i: number) => 6 + (i * 288) / (pts.length - 1), y = (v: number) => 8 + ((hi - v) * 96) / (hi - lo);
+  return (
+    <svg viewBox="0 0 300 120" className="block w-full h-auto" aria-hidden>
+      <rect x={x(f - 5)} y={0} width={x(f) - x(f - 5)} height={112} fill={PAL.markBg} />
+      <text x={x(f - 5) + 3} y={118} fontSize={10} fill={PAL.mark}>5 min of talk</text>
+      <polyline points={pts.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")} fill="none"
+        stroke={PAL.ink} strokeWidth={1.75} strokeLinejoin="round" />
+      <circle cx={x(f)} cy={y(pts[f])} r={5} fill={PAL.flag} />
+      <line x1={x(f)} x2={x(f)} y1={14} y2={y(pts[f]) - 6} stroke={PAL.flag} strokeDasharray="2 2" />
+      <text x={x(f) + 4} y={10} fontSize={10} fill={PAL.flag}>abnormal minute</text>
+    </svg>
+  );
+}
+
+// Median 10-minute move in units of a normal move, panel log callmoves-panel-robust-43d6428-20261210-1716.
+const RATIO: [string, number, string][] = [["Waiting for the call", 2.35, PAL.faint], ["During the call", 3.62,
+  PAL.brand]];
+
+/**
+ * Draws the panel result as 2 bars: the median move while companies wait for their call and once it is under way.
+ */
+function StatsFig() {
+  return (
+    <svg viewBox="0 0 300 120" className="block w-full h-auto" aria-hidden>
+      {RATIO.map(([l, v, c], i) => (
+        <g key={l}>
+          <text x={0} y={22 + i * 50} fontSize={11} fill={PAL.muted}>{l}</text>
+          <rect x={0} y={28 + i * 50} width={(v / 4) * 250} height={18} rx={3} fill={c} />
+          <text x={(v / 4) * 250 + 6} y={42 + i * 50} fontSize={13} fontWeight={600} fill={PAL.ink}>
+            {v.toFixed(1)}x</text>
+        </g>
+      ))}
+      <text x={0} y={116} fontSize={10} fill={PAL.muted}>Median 10-min move, as a multiple of a normal one</text>
+    </svg>
+  );
+}
+
+// The 3 core steps: [title, what it does, figure, 2 facts].
+const CORE: [string, string, () => React.ReactElement, [string, string]][] = [
+  ["Who said what, when", "Diarization puts every word on the clock with its speaker.", SpeakersFig,
+    ["Whisper large-v3 stamps every word", "pyannote splits voices, names only from verbatim introductions"]],
+  ["Match it to the price", "Each minute's move vs the sector ETF, then the talk just before.", PriceFig,
+    ["1-minute bars, stock minus its sector ETF", "Flags minutes far outside the trailing normal"]],
+  ["Test it with statistics", "Does call talk move prices? Measured, not assumed.", StatsFig,
+    ["459 calls, plan committed before any data", "70% of companies move more once their call starts"]],
 ];
 
 // Numbers match the README logs rerun at 43d6428.
@@ -168,6 +248,24 @@ export default function Demo() {
       <div className="card mt-3 overflow-x-auto p-4" tabIndex={0} role="region" aria-label="How it works, diagram">
         <div className="min-w-[40rem]"><Diagram /></div>
       </div>
+
+      <h2 id="core" className="mt-10 text-2xl scroll-mt-4">The 3 core steps</h2>
+      <ol className="mt-3 grid gap-3 md:grid-cols-3">
+        {CORE.map(([h, what, Fig, facts], i) => (
+          <li key={h} className="card flex flex-col p-4">
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-sm font-semibold
+                text-white" aria-hidden>{i + 1}</span>
+              <h3 className="text-lg font-semibold leading-tight">{h}</h3>
+            </div>
+            <p className="mt-1 text-sm text-muted">{what}</p>
+            <div className="my-3"><Fig /></div>
+            <ul className="mt-auto space-y-1 text-sm">
+              {facts.map((f) => <li key={f} className="border-l-2 border-line pl-2">{f}</li>)}
+            </ul>
+          </li>
+        ))}
+      </ol>
 
       <h2 id="differs" className="mt-10 text-2xl scroll-mt-4">Why it&apos;s different</h2>
       <p className="mt-1 text-sm text-muted">Compared with what people use today to follow a call.</p>
