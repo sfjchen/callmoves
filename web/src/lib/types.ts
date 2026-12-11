@@ -35,6 +35,8 @@ export type Moment = {
   quote: string;
   metric?: string; // what the claim is about, "Markets NII"
   kind?: "guidance" | "result" | "qualitative" | string;
+  tone?: "positive" | "negative" | "neutral" | null; // what the claim implies for the company's value
+  tone_match?: boolean | null; // tone agrees with the sign of adj_ret_5m, null when neutral or untoned
   novel: boolean;
   matched_doc: string | null;
   adj_ret_5m: number;
@@ -131,5 +133,5 @@ export type CallSummary = {
   n_moments?: number;
   spark: number[]; // cum_adj_ret over the call window, downsampled to about 60 points for the library sparkline
   top_moment: (Pick<Moment, "ts" | "quote" | "adj_ret_5m" | "speaker" | "name"> &
-    Partial<Pick<Moment, "vol_mult" | "spillover">>) | null;
+    Partial<Pick<Moment, "vol_mult" | "spillover" | "tone" | "tone_match">>) | null;
 };

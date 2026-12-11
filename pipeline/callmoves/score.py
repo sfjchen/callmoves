@@ -1,5 +1,5 @@
-"""Scores claims and ranks them into moments: score = novelty x size of the move over the next 5 minutes x volume
-spike x closeness to a flagged minute, at most 1 moment per price event."""
+"""Scores claims and ranks them into moments: score = novelty x kind x tone fit x size of the move over the next 5
+minutes x volume spike x closeness to a flagged minute, at most 1 moment per price event."""
 from __future__ import annotations
 
 import math
@@ -27,6 +27,7 @@ QUESTION_CHARS = 400   # analyst questions shown on a card are cut to this lengt
 OPEN_MIN = 9 * 60 + 30   # 9:30 ET, the regular-session open
 CLOSE_MIN = 16 * 60      # 16:00 ET, its close
 PLACEBO_MIN_N = 8        # fewer other 5-minute windows than this cannot show how unusual a move is
+TONE_WEIGHT = {True: 1.0, None: 0.6, False: 0.25}   # tone with the move, neutral or untoned, tone against it
 OPEN_SETTLE_MIN = 5      # the opening auction prices everything since the prior close, so these minutes are not
                          # tied to 1 statement
 
@@ -65,6 +66,15 @@ def spillover(ret: float, peer_ret: float | None) -> str | None:
     return "mixed"
 
 
+def tone_match(tone: str | None, adj_ret: float) -> bool | None:
+    """Returns True when a positive claim precedes a rise or a negative one a fall, False when the tone runs against
+    the move, None for a neutral or untoned claim or a flat move. A hedge before a rally is a poor explanation of
+    the rally, even when it was the last thing said."""
+    if tone not in ("positive", "negative") or adj_ret == 0:
+        return None
+    return (tone == "positive") == (adj_ret > 0)
+
+
 def market_relevant(claim: Claim) -> bool:
     """New information, or an EPS or revenue figure that beats or misses consensus by more than 1%."""
     return bool(claim.novel) or abs(claim.vs_consensus_pct or 0.0) > CONSENSUS_GAP
@@ -86,7 +96,8 @@ def rank_moments(claims: list[Claim], segments: list[Segment], bars: pd.DataFram
     share 1 move) dedupe by minute. Claims whose 5-minute window
     touches the first OPEN_SETTLE_MIN minutes of the regular session are skipped: a 9:30 call's opening remarks
     would otherwise win on the opening auction's move. A Q&A moment carries the latest analyst question before it,
-    since the market may be reacting to the exchange, not the answer alone."""
+    since the market may be reacting to the exchange, not the answer alone. A claim whose tone runs against its
+    move scores TONE_WEIGHT[False] of one that matches it, a neutral one TONE_WEIGHT[None]."""
     seg_by_id = {s.seg_id: s for s in segments}
     qa_ms = qa_start_ms(segments)
     ev = flag_events(bars) if not reaction else None
@@ -96,12 +107,13 @@ def rank_moments(claims: list[Claim], segments: list[Segment], bars: pd.DataFram
         w = reaction or forward_window(bars, c.ts)
         dist = float("inf") if reaction else minutes_to_nearest_flag(bars, c.ts)
         novelty = 1.0 if market_relevant(c) else STALE_WEIGHT
-        scored.append((novelty * KIND_WEIGHT[c.kind] * abs(w["adj_ret"]) * min(VOL_CAP, max(1.0, w["vol_mult"]))
-                       * timing_weight(dist), c, w, dist))
+        fit = tone_match(c.tone, w["adj_ret"])
+        scored.append((novelty * KIND_WEIGHT[c.kind] * TONE_WEIGHT[fit] * abs(w["adj_ret"])
+                       * min(VOL_CAP, max(1.0, w["vol_mult"])) * timing_weight(dist), c, w, dist, fit))
     scored.sort(key=lambda x: x[0], reverse=True)
     moments = []
     seen: set = set()
-    for score, c, w, dist in scored:
+    for score, c, w, dist, fit in scored:
         if not reaction and touches_open(c.ts):
             continue
         minute = minute_of(c.ts)
@@ -121,7 +133,8 @@ def rank_moments(claims: list[Claim], segments: list[Segment], bars: pd.DataFram
         asked = [s for s in segments if in_qa and qa_ms <= s.t0_ms < seg.t0_ms and "Analyst" in s.speaker]
         moments.append(Moment(
             rank=len(moments) + 1, claim_id=c.claim_id, seg_id=c.seg_id, ts=c.ts, t0_ms=seg.time_of(c.quote),
-            speaker=c.speaker, name=seg.name, quote=c.quote, metric=c.metric, kind=c.kind, novel=bool(c.novel),
+            speaker=c.speaker, name=seg.name, quote=c.quote, metric=c.metric, kind=c.kind, tone=c.tone,
+            tone_match=fit, novel=bool(c.novel),
             matched_doc=c.matched_doc, matched_text=c.matched_text, adj_ret_5m=w["adj_ret"], ret_5m=w["ret"],
             etf_ret_5m=w["etf_ret"], bench_ret_5m=w.get("bench_ret"),
             spy_ret_5m=w.get("spy_ret"), peer_ret_5m=w.get("peer_ret"),
@@ -136,6 +149,14 @@ def rank_moments(claims: list[Claim], segments: list[Segment], bars: pd.DataFram
         if len(moments) == top_n:
             break
     return moments
+
+
+def library_top(moments: list[Moment]) -> Moment | None:
+    """Returns the moment a library card shows: the first one that is not a sector-wide move and not graded low,
+    else the first moment. Rank order stays as scored, since guess mode cuts the call at moments[0]. The web's
+    topMoment() in share.ts applies the same rule, so the card and the replay agree."""
+    keep = next((m for m in moments if m.spillover != "sector" and m.confidence != "low"), None)
+    return keep or (moments[0] if moments else None)
 
 
 def with_placebo(moments: list[Moment], bars: pd.DataFrame, start: datetime, end: datetime) -> list[Moment]:

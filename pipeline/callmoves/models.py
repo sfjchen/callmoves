@@ -67,6 +67,8 @@ class Claim(BaseModel):
     value: str | None = Field(default=None, description="The number as spoken, e.g. '$412 million', '18%'")
     period: str | None = Field(default=None, description="e.g. Q3, FY2026, next quarter")
     kind: Literal["guidance", "result", "qualitative"]
+    # what the statement implies for the company's value, None for claims cached before tone was extracted
+    tone: Literal["positive", "negative", "neutral"] | None = None
     ts: datetime | None = None
     novel: bool | None = None
     matched_doc: Literal["release", "prior_call"] | None = None
@@ -86,6 +88,8 @@ class Moment(BaseModel):
     name: str | None = None
     metric: str
     kind: str
+    tone: Literal["positive", "negative", "neutral"] | None = None
+    tone_match: bool | None = None   # tone agrees with the sign of adj_ret_5m, None when neutral or untoned
     novel: bool
     matched_doc: str | None
     matched_text: str | None
@@ -162,6 +166,8 @@ class TopMoment(BaseModel):
     name: str | None = None
     vol_mult: float = 1.0
     spillover: Literal["sector", "company", "mixed"] | None = None
+    tone: Literal["positive", "negative", "neutral"] | None = None
+    tone_match: bool | None = None
 
 
 class CallSummary(BaseModel):

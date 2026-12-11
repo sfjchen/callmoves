@@ -19,7 +19,7 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from . import llm, market
-from .claims import extract_claims
+from .claims import TONE_SYSTEM, ToneLabel, extract_claims, judge_tone
 from .estimates import fetch_estimates, match_consensus
 from .models import (
     Bar,
@@ -35,7 +35,7 @@ from .models import (
 )
 from .novelty import judge_novelty
 from .publish import publish
-from .score import rank_moments, with_placebo
+from .score import library_top, rank_moments, with_placebo
 from .speakers import name_speakers
 from .transcript import align, load_call, qa_start_ms
 
@@ -70,6 +70,28 @@ def _cached(path: Path, key: str, field: str, model, build):
     if store:
         path.write_text(json.dumps({"key": key, field: [x.model_dump(mode="json") for x in items]}))
     return items, store
+
+
+def add_tone(fixture: Path, claims: list[Claim], stats: dict, stats_path: Path) -> list[Claim]:
+    """Returns the claims with a tone on each one cached before extraction carried tone. The labels are cached in
+    llm_tone.json under a key over the quotes and the tone prompt, so a rerun is free and llm_claims.json stays valid.
+    Without a Claude backend nothing is labeled and those claims stay untoned. Tokens add to the call's recorded
+    Claude cost."""
+    todo = [c for c in claims if c.tone is None]
+    if not todo:
+        return claims
+    llm.USAGE.clear()
+    t0 = time.time()
+    tkey = hashlib.sha256((repr([(c.claim_id, c.quote) for c in todo]) + TONE_SYSTEM).encode()).hexdigest()[:16]
+    labels, _ = _cached(fixture / "llm_tone.json", tkey, "tones", ToneLabel,
+                        lambda: (judge_tone(todo), True) if llm.backend() else ([], False))
+    if llm.USAGE:
+        toks = Counter(stats.get("claude_tokens") or {}) + llm.USAGE
+        stats |= {"claude_s": (stats.get("claude_s") or 0) + round(time.time() - t0), "claude_tokens": dict(toks),
+                  "claude_usd": round(sum(n * llm.PRICE[k] for k, n in toks.items()) / 1e6, 4)}
+        stats_path.write_text(json.dumps(stats))
+    tone = {t.claim_id: t.tone for t in labels}
+    return [c if c.tone or c.claim_id not in tone else c.model_copy(update={"tone": tone[c.claim_id]}) for c in claims]
 
 
 def run(fixture: Path) -> CallOutput:
@@ -107,6 +129,7 @@ def run(fixture: Path) -> CallOutput:
                   "claude_tokens": dict(llm.USAGE),
                   "claude_usd": round(sum(n * llm.PRICE[k] for k, n in llm.USAGE.items()) / 1e6, 4)}
         stats_path.write_text(json.dumps(stats))
+    claims = add_tone(fixture, claims, stats, stats_path)
 
     def fetch():
         """Returns (estimates, whether to cache them), an empty result is not cached."""
@@ -139,7 +162,7 @@ def run(fixture: Path) -> CallOutput:
     base = next((b.cum_adj_ret for b in reversed(bars) if b.ts < meta.call_start), 0.0)
     cum = [b.cum_adj_ret - base for b in bars if meta.call_start <= b.ts <= call_end]
     step = max(1, math.ceil(len(cum) / SPARK_POINTS))
-    top = moments[0] if moments else None
+    top = library_top(moments)
     counts = Counter(t for c in claims for t, rx in THEMES.items()
                      if re.search(rx, f"{c.metric} {c.quote}", re.IGNORECASE))
     summary = CallSummary(
@@ -148,7 +171,8 @@ def run(fixture: Path) -> CallOutput:
         n_moments=len(moments), n_flagged=sum(b.flagged for b in bars),
         spark=[c for i, c in enumerate(cum) if i % step == 0 or i == len(cum) - 1],
         top_moment=top and TopMoment(ts=top.ts, quote=top.quote, adj_ret_5m=top.adj_ret_5m, speaker=top.speaker,
-                                  name=top.name, vol_mult=top.vol_mult, spillover=top.spillover))
+                                  name=top.name, vol_mult=top.vol_mult, spillover=top.spillover, tone=top.tone,
+                                  tone_match=top.tone_match))
     return CallOutput(call=meta, call_end=call_end, segments=segments, bars=bars, claims=claims, n_claims=len(claims),
                       summary=summary, moments=moments, llm_used=llm_used,
                       candidate_seg_ids=[s.seg_id for s in candidates],
