@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { clock, dir, mmss, pct, shortQuarter } from "@/lib/format";
 import { goldTs, withinGold } from "@/lib/gold";
 import { ak, KEYMAP } from "@/lib/keymap";
-import { clip, sharedMoment } from "@/lib/share";
+import { clip, sharedMoment, topMoment } from "@/lib/share";
 import { easternToIso, invalid } from "@/lib/submit";
 import type { CallOutput } from "@/lib/types";
 
@@ -96,6 +96,13 @@ describe("share links", () => {
     expect(sharedMoment(c, "2")?.quote).toBe("b");
     expect(sharedMoment(c, "9")?.quote).toBe("a");
     expect(sharedMoment(c, "<script>")?.quote).toBe("a");
+  });
+  it("puts a stock-alone, graded moment on the Top moment card over a sector-wide or low one", () => {
+    const m = (rank: number, spillover: string, confidence: string) => ({ rank, spillover, confidence });
+    const c = { moments: [m(1, "sector", "high"), m(2, "company", "low"), m(3, "mixed", "medium")] };
+    expect(topMoment(c as unknown as CallOutput)?.rank).toBe(3);
+    expect(topMoment({ moments: [m(1, "sector", "low")] } as unknown as CallOutput)?.rank).toBe(1);
+    expect(topMoment({ moments: [] })).toBeUndefined();
   });
   it("clips quotes at a word boundary", () => {
     expect(clip("net interest income grew strongly", 20)).toBe("net interest...");

@@ -6,11 +6,19 @@ import type { CallOutput, Moment } from "./types";
 export const NO_MOMENT = "No minute cleared the abnormal-move threshold during the call.";
 
 /**
+ * Returns the moment the Top moment card shows: the best-ranked one where the stock moved apart from its peers and
+ * the grade is not low, else rank 1. A sector-wide move says little about what this company said.
+ */
+export function topMoment(call: Pick<CallOutput, "moments">): Moment | undefined {
+  return call.moments.find((x) => x.spillover !== "sector" && x.confidence !== "low") ?? call.moments[0];
+}
+
+/**
  * Returns the moment whose rank is the ?m= value, else the top moment, or undefined for a call without moments.
  */
 export function sharedMoment(call: CallOutput, m: unknown): Moment | undefined {
-  const rank = typeof m === "string" && /^\d{1,2}$/.test(m) ? Number(m) : 1;
-  return call.moments.find((x) => x.rank === rank) ?? call.moments[0];
+  const rank = typeof m === "string" && /^\d{1,2}$/.test(m) ? Number(m) : 0;
+  return call.moments.find((x) => x.rank === rank) ?? topMoment(call);
 }
 
 /**
