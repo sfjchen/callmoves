@@ -47,6 +47,7 @@ Steps from Align to Score are pure functions over the Pydantic models in `pipeli
 | --- | --- | --- |
 | FastAPI worker on Render | GitHub Actions cron worker | Free, no server to keep awake |
 | WhisperX | faster-whisper large-v3 + pyannote community-1 on Modal | Claims are timed to the ASR segment holding the sentence, so word-level alignment added nothing the ranker uses |
+| Submitter pastes audio, release and call start | Ticker and quarter, `resolve.py` finds the rest | Visitors do not know where call audio lives |
 | Supabase Auth, login on every page | No login, rate-limited anonymous submit | Nothing private to protect, a login would stop expo visitors |
 | Audio in Supabase Storage | Hugging Face dataset | 1 GB free cap |
 | Polygon free tier | Massive (Polygon's new name), same key | Rename only |
