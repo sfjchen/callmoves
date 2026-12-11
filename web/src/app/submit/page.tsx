@@ -44,25 +44,36 @@ export default async function Submit({ searchParams }: PageProps<"/submit">) {
   return (
     <div className="max-w-3xl text-sm">
       <h1 className="text-xl font-semibold mb-1">Submit a call</h1>
-      <p className="text-muted mb-3">
-        The worker transcribes the audio, pulls 1-minute prices and ranks the moments. {WORKER_WAIT} At most 3
-        submissions an hour per visitor.
+      <p className="text-muted mb-4">
+        The worker ranks the moments of a call you link. {WORKER_WAIT} At most 3 submissions an hour.
       </p>
       {err && <p className="mb-3 rounded bg-down/5 px-3 py-2 text-down">{err}</p>}
-      <form action={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+      <form action={submit} className="card mb-8 grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
         {field("ticker", "Ticker", "WFC")}
         {field("quarter", "Quarter", "Q3-2026")}
-        {field("company", "Company", "Wells Fargo", false)}
-        <label className="block">
-          <span className="text-muted">Sector ETF</span>
-          <select name="etf" required className={INPUT}>{ETFS.map((e) => <option key={e}>{e}</option>)}</select>
-        </label>
-        {field("call_start", "Call start (US Eastern)", "", true, "datetime-local")}
         {field("audio_url", "Audio link (mp3, m4a or mpeg)", "https://...", true, "url")}
-        {field("release_url", "Earnings release (PDF or HTML)", "https://...", true, "url")}
-        {field("prior_url", "Prior-quarter release", "https://...", false, "url")}
+        {field("call_start", "Call start (US Eastern)", "", true, "datetime-local")}
+        <div className="sm:col-span-2">
+          {field("release_url", "Earnings release (PDF or HTML)", "https://...", true, "url")}
+        </div>
+        <details className="sm:col-span-2">
+          <summary className="cursor-pointer font-semibold">More details</summary>
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {field("company", "Company", "Filled from the ticker when known", false)}
+            <label className="block">
+              <span className="text-muted">Sector ETF (optional)</span>
+              <select name="etf" className={INPUT}>
+                <option value="">Auto from the ticker, else SPY</option>
+                {ETFS.map((e) => <option key={e}>{e}</option>)}
+              </select>
+            </label>
+            <div className="sm:col-span-2">
+              {field("prior_url", "Prior-quarter release", "https://...", false, "url")}
+            </div>
+          </div>
+        </details>
         <button
-          className="tap sm:col-span-2 justify-self-start rounded bg-brand px-3 py-1.5 text-white hover:bg-brand-dark">
+          className="tap justify-self-start rounded-md bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark">
           Queue call</button>
       </form>
       <h2 className="font-semibold mb-1">Recent submissions</h2>

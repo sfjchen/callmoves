@@ -2,6 +2,7 @@
 // hashed IP, and inserts it into callmoves_submissions for the GitHub Actions worker (pipeline/callmoves/worker.py).
 // Uses the service key: the table has row-level security with no policies, so the browser never reads it directly.
 import { SECTOR, TZ } from "./format";
+import { listCalls } from "./data";
 import { count, field, hashIp, ipHourCount } from "./request";
 import { SB_SERVICE, SB_URL, sb } from "./supabase";
 
@@ -85,6 +86,12 @@ export async function submitCall(raw: Record<string, unknown>, ip: string): Prom
     etf: f("etf").toUpperCase(), call_start: easternToIso(f("call_start")), audio_url: f("audio_url"),
     release_url: f("release_url"), prior_url: f("prior_url"),
   };
+  if (!s.etf || !s.company) {
+    // a blank ETF or company is filled from a library call of the same ticker, else the market ETF
+    const known = (await listCalls().catch(() => [])).find((c) => c.ticker === s.ticker);
+    s.etf = s.etf || (known?.etf && ETFS.includes(known.etf) ? known.etf : "SPY");
+    s.company = s.company || known?.company || "";
+  }
   const bad = invalid(s);
   if (bad) return { ok: false, code: bad };
   const ipHash = hashIp(ip);
