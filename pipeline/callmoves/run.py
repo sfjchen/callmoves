@@ -35,7 +35,7 @@ from .models import (
 )
 from .novelty import judge_novelty
 from .publish import publish
-from .score import rank_moments, with_placebo
+from .score import library_top, rank_moments, with_placebo
 from .speakers import name_speakers
 from .transcript import align, load_call, qa_start_ms
 
@@ -162,7 +162,7 @@ def run(fixture: Path) -> CallOutput:
     base = next((b.cum_adj_ret for b in reversed(bars) if b.ts < meta.call_start), 0.0)
     cum = [b.cum_adj_ret - base for b in bars if meta.call_start <= b.ts <= call_end]
     step = max(1, math.ceil(len(cum) / SPARK_POINTS))
-    top = moments[0] if moments else None
+    top = library_top(moments)
     counts = Counter(t for c in claims for t, rx in THEMES.items()
                      if re.search(rx, f"{c.metric} {c.quote}", re.IGNORECASE))
     summary = CallSummary(

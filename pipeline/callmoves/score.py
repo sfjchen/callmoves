@@ -151,6 +151,14 @@ def rank_moments(claims: list[Claim], segments: list[Segment], bars: pd.DataFram
     return moments
 
 
+def library_top(moments: list[Moment]) -> Moment | None:
+    """Returns the moment a library card shows: the first one that is not a sector-wide move and not graded low,
+    else the first moment. Rank order stays as scored, since guess mode cuts the call at moments[0]. The web's
+    topMoment() in share.ts applies the same rule, so the card and the replay agree."""
+    keep = next((m for m in moments if m.spillover != "sector" and m.confidence != "low"), None)
+    return keep or (moments[0] if moments else None)
+
+
 def with_placebo(moments: list[Moment], bars: pd.DataFrame, start: datetime, end: datetime) -> list[Moment]:
     """Returns copies of the moments with placebo_n, the number of the call's other 5-minute windows, and
     placebo_k, how many of them moved at least as much (|adjusted return|) as the moment's. The windows tile the call

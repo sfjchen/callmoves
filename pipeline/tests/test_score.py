@@ -146,3 +146,16 @@ def test_tone_against_the_move_ranks_below_a_matching_tone_and_neutral_sits_betw
     assert abs(by_tone["neutral"].score / by_tone["positive"].score - TONE_WEIGHT[None]) < 1e-9
     hedge, bull = claim(0, ss[0], tone="negative"), claim(1, ss[1], tone="positive")   # the GS 10:08 case
     assert rank_moments([hedge, bull], ss, bars)[0].claim_id == 1
+
+
+def test_library_top_skips_sector_moves_and_low_confidence_and_falls_back_to_rank_1():
+    from callmoves.score import library_top
+
+    bars = market.flag_abnormal(market.adjusted_returns(make_bars(stock_bump={41: 0.012}, vol_bump={41: 5})))
+    ss = segs([(40, "CFO", "a")])
+    m = rank_moments([claim(0, ss[0])], ss, bars)[0]
+    sector = m.model_copy(update={"rank": 1, "spillover": "sector", "confidence": "high"})
+    low = m.model_copy(update={"rank": 2, "spillover": "company", "confidence": "low"})
+    good = m.model_copy(update={"rank": 3, "spillover": None, "confidence": "medium"})
+    assert library_top([sector, low, good]).rank == 3
+    assert library_top([sector, low]).rank == 1 and library_top([]) is None
