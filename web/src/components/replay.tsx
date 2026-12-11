@@ -193,7 +193,9 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const q = useDeferredValue(query.trim().toLowerCase());
   const hits = useMemo(() => q.length < 2 ? [] : data.segments.filter((s) => s.text.toLowerCase().includes(q)),
     [data.segments, q]);
-  const qaMs = data.qa_start_ms != null && data.qa_start_ms < endMs ? data.qa_start_ms : null; // null: no Q&A band
+  // null: no Q&A band. Before a guess the band shows only if Q&A began before the cut, so its start does not leak.
+  const qaMs = data.qa_start_ms != null && data.qa_start_ms < endMs &&
+      !(guess && !full && data.qa_start_ms > guess.ms) ? data.qa_start_ms : null;
   const flaggedCount = data.bars.filter((b) => b.flagged).length;
   const est = (data.estimates ?? []).filter((e) => e.role === "reported");
   const lead = data.moments[0];
