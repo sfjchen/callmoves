@@ -65,7 +65,7 @@ export default function About() {
       <p className="mb-2">
         Transcript services (Bloomberg, FactSet, Seeking Alpha, Quartr) and AI summarizers give the words, and rank
         what sounds important. Charting gives the price. CallMoves ranks what the stock moved on.</p>
-      <div className="mb-5 overflow-x-auto">
+      <div className="mb-5 overflow-x-auto" tabIndex={0} role="region" aria-label="How CallMoves differs, table">
         <table className="w-full min-w-[34rem] text-xs border-collapse">
           <thead>
             <tr className="border-b border-line text-left">
