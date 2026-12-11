@@ -56,13 +56,18 @@ describe("guessOrder", () => {
     expect([...order].sort()).toEqual(eligible.map((e) => e.id).sort());
     expect(guessOrder(eligible)).toEqual(order);
   });
-  it("mixes beat and trail: no run over 4 while both remain, and it is not strictly alternating", () => {
-    const n = Math.min(eligible.filter((e) => e.up).length, eligible.filter((e) => !e.up).length) * 2;
-    const a = order.slice(0, n).map((i) => up.get(i)!);
-    let run = 1, worst = 1;
-    a.forEach((v, i) => { run = i && v === a[i - 1] ? run + 1 : 1; worst = Math.max(worst, run); });
-    expect(worst).toBeLessThanOrEqual(4);
+  it("mixes beat and trail: runs of 3 at most while both remain, spread to the end, not alternating", () => {
+    const a = order.map((i) => up.get(i)!);
+    let run = 1;
+    a.forEach((v, i) => {
+      run = i && v === a[i - 1] ? run + 1 : 1;
+      const left = a.slice(i + 1);
+      if (left.some((x) => x !== v)) expect(run).toBeLessThanOrEqual(3);
+    });
     expect(a.some((v, i) => i > 1 && v === a[i - 1] && v === a[i - 2])).toBe(true);
-    for (let i = 0; i + 6 <= a.length; i += 1) expect(new Set(a.slice(i, i + 6)).size).toBe(2);
+    for (let i = 0; i + 4 <= 40; i++) expect(new Set(a.slice(i, i + 4)).size).toBe(2);
+    // the last 10 still hold both answers when both exist, so the tail is not a free guess
+    const ups = a.filter(Boolean).length;
+    if (ups > 5 && a.length - ups > 5) expect(new Set(a.slice(-10)).size).toBe(2);
   });
 });

@@ -5,6 +5,7 @@ import type { Bar, CallOutput, Context, Estimate, Moment } from "@/lib/types";
 import { clock, dir, money, pct } from "@/lib/format";
 
 const MIN_MS = 60_000;
+const MAX_RUN = 3; // most calls in a row /guess serves with the same answer
 
 export type GuessInfo = {
   ms: number; quote: string; speaker: string; name?: string | null; bench: string;
@@ -46,7 +47,9 @@ export function goingIn(ticker: string, g: GuessInfo, bars: Bar[], est: Estimate
   const out: Chip[] = [];
   const beats = knownEstimates(est).filter((e) => e.role === "reported" && e.actual != null && e.surprise_pct != null);
   if (beats.length) {
-    out.push({ label: "Headline", tone: dir(beats[0].surprise_pct!), text: beats.map((e) => {
+    const d0 = dir(beats[0].surprise_pct!); // a beat on 1 figure and a miss on the other shows neutral
+    out.push({ label: "Headline", tone: beats.every((e) => dir(e.surprise_pct!) === d0) ? d0 : "flat",
+      text: beats.map((e) => {
       const s = e.surprise_pct!;
       return `${e.metric === "eps" ? "EPS" : "Revenue"} ${money(e, e.actual!)} vs ${money(e, e.consensus)} est, ` +
         `${s > 0 ? "beat" : s < 0 ? "missed" : "in line"} ${(Math.abs(s) * 100).toFixed(1)}%`;
@@ -91,26 +94,32 @@ function rng(seed: number): () => number {
 }
 
 /**
- * Returns the ids in the fixed order /guess serves them: sorted ids split by answer, each side shuffled with a
- * fixed seed, then dealt in blocks of 4 with 2 of each answer in a shuffled order. No answer repeats more than 4
- * times in a row, yet the pattern is not a strict alternation, so the order gives nothing away.
+ * Returns the ids in the fixed order /guess serves them: sorted ids split by answer and shuffled with a fixed seed,
+ * then each slot draws beat or trail with odds equal to what remains of each, so both answers stay spread to the end
+ * instead of 1 running out early. A run of 3 of the same answer forces the other, so every 4 in a row hold both
+ * answers while both remain. The draw is random, not a strict alternation, so the order gives nothing away.
  */
 export function guessOrder(calls: { id: string; up: boolean }[]): string[] {
   const rand = rng(146);
-  const shuffle = <T,>(xs: T[]): T[] => {
-    const a = [...xs];
+  const sorted = [...calls].sort((a, b) => a.id.localeCompare(b.id));
+  const side = (up: boolean) => {
+    const a = sorted.filter((c) => c.up === up);
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
   };
-  const sorted = [...calls].sort((a, b) => a.id.localeCompare(b.id));
-  const ups = shuffle(sorted.filter((c) => c.up)), downs = shuffle(sorted.filter((c) => !c.up));
+  const pools = { up: side(true), down: side(false) };
   const out: string[] = [];
-  while (ups.length || downs.length) {
-    const block = [...ups.splice(0, 2), ...downs.splice(0, 2)];
-    out.push(...shuffle(block).map((c) => c.id));
+  let last: boolean | null = null, run = 0;
+  while (pools.up.length || pools.down.length) {
+    const forced: boolean | null = run >= MAX_RUN && last != null && pools[last ? "down" : "up"].length ? !last : null;
+    const up: boolean = forced ?? (!pools.down.length || (pools.up.length > 0 &&
+      rand() < pools.up.length / (pools.up.length + pools.down.length)));
+    out.push(pools[up ? "up" : "down"].shift()!.id);
+    run = up === last ? run + 1 : 1;
+    last = up;
   }
   return out;
 }
