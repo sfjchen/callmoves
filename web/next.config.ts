@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // No CSP on purpose: Next's inline scripts, Recharts' inline styles and the audio from huggingface.co would each
   // need a verified allowance, and a wrong 1 breaks the replay.
+  // /about moved into /demo (the hash, such as #differs, is kept by the browser)
+  async redirects() {
+    return [{ source: "/about", destination: "/demo", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

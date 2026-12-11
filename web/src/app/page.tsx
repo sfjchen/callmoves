@@ -131,7 +131,7 @@ export default async function Library({ searchParams }: PageProps<"/">) {
           <p className="text-sm text-muted">
             {all.length} earnings calls. Each card shows the stock&rsquo;s move against its sector ETF over the call
             and the statement just before its biggest abnormal minute.{" "}
-            <Link href="/about" className="text-accent underline underline-offset-2">How to read CallMoves</Link>
+            <Link href="/demo" className="text-accent underline underline-offset-2">How to read CallMoves</Link>
           </p>
         </div>
         <form className="flex flex-wrap gap-2 text-sm w-full sm:w-auto">

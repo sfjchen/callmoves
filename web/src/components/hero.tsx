@@ -13,7 +13,7 @@ const W = 300, H = 96, PAD = 6;
  * Renders the mini replay chart: the first hour of the call's return vs its ETF in 2 halves split at the abnormal
  * minute, so the line can stop there while the minute pulses, then the shaded 5-minute window and the numbered dot.
  */
-function MiniChart() {
+export function MiniChart() {
   const n = DEMO.bp.length, lo = Math.min(...DEMO.bp), hi = Math.max(...DEMO.bp);
   const x = (i: number) => PAD + (i * (W - 2 * PAD)) / (n - 1);
   const y = (v: number) => PAD + ((hi - v) * (H - 2 * PAD)) / (hi - lo);
@@ -64,7 +64,7 @@ export default function Hero({ n }: { n: number }) {
             ▶ Replay the top moment</Link>
           <a href="/guess" className="tap rounded-full border border-brand px-3.5 py-1.5 text-brand hover:bg-page">
             Guess the move</a>
-          <Link href="/about#differs" className="tap rounded-full px-2 py-1.5 text-accent underline underline-offset-2">
+          <Link href="/demo#differs" className="tap rounded-full px-2 py-1.5 text-accent underline underline-offset-2">
             How it works</Link>
           <Link href="/study" className="tap rounded-full px-2 py-1.5 text-muted underline underline-offset-2
             hover:text-ink">Try the 5-minute study</Link>
