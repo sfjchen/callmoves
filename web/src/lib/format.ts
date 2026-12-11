@@ -1,6 +1,6 @@
 // Formatting helpers and shared constants for the web app: US Eastern clock times, signed percents, mm:ss, the
-// Stanford palette shared by the charts and the share image, and the 5-minute reaction window both the replay
-// chart and the study gold answer use.
+// Stanford palette shared by the charts and the share image, and the 5-minute reaction window the replay
+// chart uses.
 export const TZ = "America/New_York";
 export const WINDOW_MS = 5 * 60_000;   // reaction window after a statement
 
