@@ -78,3 +78,10 @@ export const WORKER_WAIT = "The worker checks the queue every 15 minutes, and a 
 
 // How a moment's peers moved in the same minutes, as shown on cards and the comps panel.
 export const SPILL_LABEL = { sector: "peers moved too", company: "stock alone", mixed: "peers partly" } as const;
+
+/**
+ * Formats an EPS in dollars or a revenue in $B or $M.
+ */
+export function money(e: { metric: "eps" | "revenue" }, x: number): string {
+  return e.metric === "eps" ? `$${x.toFixed(2)}` : x >= 1e9 ? `$${(x / 1e9).toFixed(1)}B` : `$${(x / 1e6).toFixed(0)}M`;
+}

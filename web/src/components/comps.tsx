@@ -26,10 +26,11 @@ function move(ts: number[], px: (number | null)[], t0: number, t1: number): numb
 
 /**
  * Renders 1 row per symbol: a sparkline over the call, the move over the call and the move in the selected
- * moment's 5-minute window, stock first, then sector, peers and cross assets.
+ * moment's 5-minute window, stock first, then sector, peers and cross assets. With upTo (guess mode) ctx is already
+ * cut at the guess, so it shows 1 column, the move from the call start to the last minute it holds.
  */
-export default function Comps({ ctx, ticker, start, end, moment }: {
-  ctx: Context; ticker: string; start: string; end: string; moment?: Moment;
+export default function Comps({ ctx, ticker, start, end, moment, upTo = false }: {
+  ctx: Context; ticker: string; start: string; end: string; moment?: Moment; upTo?: boolean;
 }) {
   const ts = ctx.ts.map((t) => new Date(t).getTime());
   const t0 = new Date(start).getTime(), t1 = new Date(end).getTime();
@@ -38,18 +39,19 @@ export default function Comps({ ctx, ticker, start, end, moment }: {
   const inCall = ts.map((t) => t >= t0 && t <= t1);
   return (
     <div className="mt-4">
-      <h2 className="text-lg">Comps</h2>
+      <h2 className="text-lg">{upTo ? "How peers moved up to now" : "Comps"}</h2>
       <p className="text-[11px] text-muted mb-1">
-        Over the call, and {moment ? <>in the 5 min after #{moment.rank} at {clock(moment.ts)} ET</> :
-          "around a moment once one is selected"}.
+        {upTo ? "From the call start to the point where the call stops." :
+          <>Over the call, and {moment ? <>in the 5 min after #{moment.rank} at {clock(moment.ts)} ET</> :
+            "around a moment once one is selected"}.</>}
       </p>
       <table className="w-full text-xs tabular">
         <thead>
           <tr className="text-left text-muted border-b border-line">
             <th className="py-1 font-normal">Symbol</th>
             <th className="py-1 font-normal hidden sm:table-cell" />
-            <th className="py-1 font-normal text-right">Call</th>
-            <th className="py-1 font-normal text-right">{moment ? `#${moment.rank} 5 min` : "Moment"}</th>
+            <th className="py-1 font-normal text-right">{upTo ? "Up to now" : "Call"}</th>
+            {!upTo && <th className="py-1 font-normal text-right">{moment ? `#${moment.rank} 5 min` : "Moment"}</th>}
           </tr>
         </thead>
         <tbody>
@@ -64,8 +66,10 @@ export default function Comps({ ctx, ticker, start, end, moment }: {
                 <td className="py-1 hidden sm:table-cell"><Spark pts={pts} /></td>
                 <td className={`py-1 text-right ${call != null ? DIR_TEXT[dir(call)] : ""}`}>
                   {call != null ? pct(call) : "—"}</td>
-                <td className={`py-1 text-right ${mom != null ? DIR_TEXT[dir(mom)] : ""}`}>
-                  {mom != null ? pct(mom) : "—"}</td>
+                {!upTo && (
+                  <td className={`py-1 text-right ${mom != null ? DIR_TEXT[dir(mom)] : ""}`}>
+                    {mom != null ? pct(mom) : "—"}</td>
+                )}
               </tr>
             );
           })}
