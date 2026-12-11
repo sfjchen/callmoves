@@ -1,7 +1,7 @@
-// Blind labeling view (client component): the stock and ETF path around 1 flagged event, a price-only read of it
-// (when the move starts, how much the ETF moved with it) and the sentences spoken before it, split at the move's
-// start. j / k pick a sentence and Enter saves it, n / r / m / o save none, release, market or other, s skips and u
-// goes back to the last saved flag (the keys are in KEYMAP.label, lib/keymap.ts).
+// Blind labeling view (client component): 1 plain question per flagged price event - which of the sentences said
+// just before it most likely caused it. A click saves, n / m / s answer nothing, market or skip, j / k and Enter work
+// from the keyboard, u reopens the last saved flag (the keys are in KEYMAP.label, lib/keymap.ts). Earlier sentences
+// and the price chart stay folded away until asked for.
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -9,14 +9,11 @@ import { useEffect, useRef, useState } from "react";
 import type { LabelFlag } from "@/lib/labels";
 import { clock, PAL } from "@/lib/format";
 import { usePageKeys } from "@/lib/hotkeys";
-import { setStored, useStored } from "@/lib/local";
-import { KEYMAP } from "@/lib/keymap";
 
-const KINDS = KEYMAP.label.filter((a) => ["none", "release", "market", "other"].includes(a.id));
 const CONF = { 1: "guess", 2: "plausible", 3: "clear" } as const;
 const GOAL = 30;                  // flags I aim to label for the report's human tier
 const LAST = "cm_label_last";     // sessionStorage key of the last saved flag, for undo
-const HELP = "cm_label_help";     // localStorage key, "0" once I hide the guide
+const RECENT_MS = 120_000;        // sentences from this long before the flag are shown first
 // numbers only: bolding guidance words would echo CallMoves' claim extractor and nudge the blind answer
 const NUM = /(\$?\d[\d,.]*\s?(?:%|percent|basis points|bps|billion|million|bn|mn|[bmk]\b)?)/gi;
 const SPK: Record<string, [string, string]> = { Management: ["Mgmt", "bg-mark-bg text-mark"],
@@ -57,8 +54,8 @@ function rel(ms: number): string {
  * Renders the price read, the chart, the split sentence list and the answer buttons for 1 flag, and posts the
  * answer. `prior` is my earlier answer when I came back to a saved flag, `offset` how many flags I skipped.
  */
-export default function LabelView({ flag, k, done, total, offset, prior }: {
-  flag: LabelFlag; k: string; done: number; total: number; offset: number;
+export default function LabelView({ flag, k, done, offset, prior }: {
+  flag: LabelFlag; k: string; done: number; offset: number;
   prior?: { choice: string; confidence: number; t_ms: number | null } | null;
 }) {
   const router = useRouter();
@@ -68,7 +65,7 @@ export default function LabelView({ flag, k, done, total, offset, prior }: {
   const [conf, setConf] = useState<1 | 2 | 3>((prior?.confidence as 1 | 2 | 3) ?? 2);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const help = useStored(HELP) !== "0";   // the guide shows until I hide it, remembered across visits
+  const [all, setAll] = useState(false);   // earlier sentences stay hidden until asked for
   const list = useRef<HTMLOListElement>(null);
   const base = `/label?k=${encodeURIComponent(k)}`;
 
@@ -110,99 +107,65 @@ export default function LabelView({ flag, k, done, total, offset, prior }: {
 
   const etfSide = !pr.stale && pr.share >= 0.5;
   const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+  const shown = all ? flag.sentences : flag.sentences.filter((s) => new Date(s.ts).getTime() >= pr.start - RECENT_MS);
+  const btn = "tap rounded border border-line bg-white px-3 py-1.5 hover:border-brand disabled:opacity-50";
   return (
     <div className="mx-auto max-w-4xl">
       <div className="flex flex-wrap items-baseline gap-x-3 mb-1">
-        <h1 className="text-xl">Which statement moved {flag.ticker}?</h1>
-        <span className="text-sm text-muted tabular">{flag.company} · vs {flag.etf}</span>
-        <span className="ml-auto text-xs text-muted tabular">{done} labeled · goal {GOAL} · {total} in all
+        <h1 className="text-xl">{flag.ticker} · {flag.company}</h1>
+        <span className="ml-auto text-sm text-muted tabular">{done} of {GOAL} done
           {offset > 0 && ` · ${offset} skipped`}</span>
       </div>
-      <div className="h-1 rounded bg-rule mb-2" aria-hidden>
-        <div className="h-1 rounded bg-brand" style={{ width: `${Math.min(100, (done / GOAL) * 100)}%` }} />
+      <div className="h-1.5 rounded bg-rule mb-3" aria-hidden>
+        <div className="h-1.5 rounded bg-brand" style={{ width: `${Math.min(100, (done / GOAL) * 100)}%` }} />
       </div>
-      {prior && <p className="mb-2 text-sm text-mark">Saved before as {prior.choice}, confidence {prior.confidence}.
-        A new answer replaces it.</p>}
-      <div className="card mb-2 px-3 py-2 text-sm flex flex-wrap gap-x-5 gap-y-1">
-        <span>Flagged minute <b className="tabular">{clock(flag.start)} ET</b></span>
-        <span className="tabular">{flag.ticker} <b>{pct(pr.stock)}</b> · {flag.etf} {pct(pr.etf)} over the
-          shaded minutes</span>
-        <span className={etfSide ? "text-down font-medium" : "text-muted"}>
-          {pr.stale ? `No ${flag.etf} trades in these minutes, so it cannot tell market from company`
-            : `${flag.etf} moved ${Math.round(Math.abs(pr.share) * 100)}% as much, ${pr.share >= 0 ? "same" :
-              "opposite"} way${etfSide ? " (half or more: protocol says m unless 1 sentence broke away)" : ""}`}
-        </span>
+      {prior && <p className="mb-2 text-sm text-mark">You answered this before. A new answer replaces it.</p>}
+      <div className="card mb-2 px-4 py-3">
+        <p className="text-lg">At <b className="tabular">{clock(flag.start)} ET</b> {flag.ticker} went{" "}
+          <b className={pr.stock >= 0 ? "text-up" : "text-down"}>{pr.stock >= 0 ? "up" : "down"}{" "}
+          {pct(pr.stock).replace(/^[+-]/, "")}</b> in a minute. <b>Click the sentence below that most likely
+          caused it.</b></p>
+        <p className="mt-1 text-sm text-muted">Counts - a new number, a guidance change, a surprising answer.
+          Does not count - greetings, the legal disclaimer, thank-yous, repeating known results.</p>
+        {etfSide && <p className="mt-1 text-sm text-down font-medium">Heads up - its sector fund {flag.etf} moved
+          the same way ({pct(pr.etf)}), so this may be the whole market. If no sentence stands out, press
+          Market.</p>}
       </div>
-      <PathChart flag={flag} start={pr.start}
-        marks={flag.sentences.map((s) => ({ n: s.n, t: new Date(s.ts).getTime() }))} sel={sel} />
-      <p className="mt-0.5 text-xs text-muted">Solid = {flag.ticker}, dashed = {flag.etf}, orange band = flagged
-        minutes, teal dots = sentences, teal dashed line = the selected sentence.</p>
-      <div className="my-2 flex flex-wrap items-center gap-1.5 text-sm">
-        <button disabled={busy || sel === null} onClick={() => sel !== null && send("statement", sel)}
-          className="tap rounded bg-brand px-2 py-1 text-white disabled:opacity-50"><kbd>Enter</kbd> Selected
-          sentence</button>
-        {KINDS.map((x) => (
-          <button key={x.id} disabled={busy} onClick={() => send(x.id)} aria-keyshortcuts={x.keys[0]}
-            className="tap rounded border border-line bg-white px-2 py-1 hover:border-brand disabled:opacity-50">
-            <kbd>{x.keys[0]}</kbd> {x.text}</button>
-        ))}
-        <span className="ml-auto text-xs text-muted">confidence{" "}
+      <div className="mb-2 flex flex-wrap items-center gap-1.5 text-sm">
+        <button disabled={busy} onClick={() => send("none")} className={btn}><kbd>n</kbd> Nothing said caused it
+        </button>
+        <button disabled={busy} onClick={() => send("market")} className={btn}><kbd>m</kbd> Market moved too
+        </button>
+        <button disabled={busy} onClick={() => router.push(`${base}&o=${offset + 1}`)} className={btn}>
+          <kbd>s</kbd> Not sure, skip</button>
+        <span className="ml-auto text-xs text-muted">How sure?{" "}
           {([1, 2, 3] as const).map((c) => (
             <button key={c} onClick={(e) => { setConf(c); e.currentTarget.blur(); }} aria-keyshortcuts={String(c)}
               className={`tap ml-1 rounded px-1.5 py-0.5 ${conf === c ?
-              "bg-brand text-white" : "border border-line"}`}><kbd>{c}</kbd> {CONF[c]}</button>
+                "bg-brand text-white" : "border border-line"}`}><kbd>{c}</kbd> {CONF[c]}</button>
           ))}
         </span>
       </div>
       {err && <p className="text-sm text-down">{err}</p>}
-      <div className="flex flex-wrap items-baseline gap-x-3 text-xs text-muted mb-1">
-        <span><kbd>j</kbd>/<kbd>k</kbd> select · <kbd>Enter</kbd> save · <kbd>s</kbd> skip · <kbd>u</kbd> back ·
-          click a sentence to save it</span>
-        <button className="underline ml-auto" onClick={() => setStored(HELP, help ? "0" : "1")}>
-          {help ? "Hide the guide" : "Show the guide"}</button>
-      </div>
-      {help && (
-        <div className="card mb-2 grid gap-x-6 gap-y-1 px-3 py-2 text-sm md:grid-cols-2">
-          <div>
-            <p className="font-medium mb-0.5">Decide in this order (about 30 s)</p>
-            <ol className="list-decimal pl-5 space-y-0.5">
-              <li>Top line: {flag.etf} moved half as much or more the same way? Press <b>m</b>, unless 1 sentence
-                clearly broke the stock away.</li>
-              <li>Read the 1 to 2 minutes above the grey bar. The cause is almost always there.</li>
-              <li>Pick new, specific news: a guidance number or change, a figure the release did not have, a
-                surprising Q&amp;A answer. Bold marks the numbers.</li>
-              <li>Welcome, safe harbor, thanks and restating the release are not causes. Nothing fits: <b>n</b>.</li>
-              <li>Call just opened and nothing fits: <b>r</b> (still reacting to the release).</li>
-            </ol>
-          </div>
-          <div>
-            <p className="font-medium mb-0.5">Answers and keys</p>
-            <ul className="space-y-0.5">
-              <li><kbd>j</kbd> <kbd>k</kbd> pick a sentence, <kbd>Enter</kbd> saves it (or click it)</li>
-              <li><kbd>n</kbd> none · <kbd>r</kbd> release · <kbd>m</kbd> market or sector · <kbd>o</kbd> other</li>
-              <li>Confidence first: <kbd>1</kbd> guess · <kbd>2</kbd> plausible (default) · <kbd>3</kbd> clear.
-                Torn between 2 sentences: pick 1, press 1.</li>
-              <li><kbd>s</kbd> skip for now · <kbd>u</kbd> reopen the last saved flag to change it</li>
-              <li>Every answer saves at once. Stop any time, {GOAL} is enough for the report.</li>
-            </ul>
-          </div>
-        </div>
-      )}
-      <ol ref={list} className="card divide-y divide-line max-h-[50vh] overflow-y-auto">
-        {flag.sentences.map((s, i) => {
+      <ol ref={list} className="card divide-y divide-line">
+        {!all && shown.length < flag.sentences.length && (
+          <li><button onClick={() => setAll(true)} className="w-full px-2 py-1 text-left text-xs text-mark underline">
+            Show {flag.sentences.length - shown.length} earlier sentences (rarely needed)</button></li>
+        )}
+        {shown.map((s, i) => {
           // the move happens inside the flagged minute, so only a sentence after that minute is surely too late
           const t = new Date(s.ts).getTime(), after = t >= pr.start + 60_000;
-          const first = t >= pr.start && (i === 0 || new Date(flag.sentences[i - 1].ts).getTime() < pr.start);
+          const first = t >= pr.start && (i === 0 || new Date(shown[i - 1].ts).getTime() < pr.start);
           return (
             <li key={s.n} data-n={s.n}>
               {first && <div className="bg-rule px-2 py-0.5 text-xs text-down font-medium">
-                Flagged minute {clock(flag.start)} ET starts · the move happens somewhere in this minute</div>}
+                {clock(flag.start)} ET - the price moves during these last lines</div>}
               <button disabled={busy} onClick={() => send("statement", s.n)}
                 onMouseMove={() => sel !== s.n && setSel(s.n)}
-                className={`flex w-full gap-2 px-2 py-1.5 text-left text-sm disabled:opacity-50
+                className={`flex w-full gap-2 px-2 py-2 text-left disabled:opacity-50
                   focus-visible:-outline-offset-2 ${s.n === sel ? "bg-mark-bg ring-1 ring-mark" : "hover:bg-white"}
                   ${after ? "opacity-60" : ""}`}>
-                <span className="w-12 shrink-0 tabular text-xs leading-5 text-muted">{rel(t - pr.start)}</span>
+                <span className="w-12 shrink-0 tabular text-xs leading-6 text-muted">{rel(t - pr.start)}</span>
                 <span className={`h-5 w-14 shrink-0 rounded px-1 text-center text-xs leading-5 ${
                   SPK[s.speaker]?.[1] ?? ""}`}>{SPK[s.speaker]?.[0] ?? s.speaker}</span>
                 <span>{marked(s.text)}</span>
@@ -210,8 +173,20 @@ export default function LabelView({ flag, k, done, total, offset, prior }: {
             </li>
           );
         })}
-        {flag.sentences.length === 0 && <li className="p-2 text-sm text-muted">No speech in this window.</li>}
+        {flag.sentences.length === 0 && <li className="p-2 text-sm text-muted">No speech in this window. Press n.
+        </li>}
       </ol>
+      <p className="mt-2 text-xs text-muted">Keys - <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> saves the
+        highlighted sentence, <kbd>u</kbd> reopens the last one. Rare cases - <button className="underline"
+        onClick={() => send("release")}>still reacting to the earnings release (r)</button>, <button
+        className="underline" onClick={() => send("other")}>other (o)</button>.</p>
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer text-muted">Price chart (optional)</summary>
+        <PathChart flag={flag} start={pr.start}
+          marks={flag.sentences.map((s) => ({ n: s.n, t: new Date(s.ts).getTime() }))} sel={sel} />
+        <p className="mt-0.5 text-xs text-muted">Solid = {flag.ticker}, dashed = {flag.etf}, orange = the flagged
+          minute, dots = sentences. {flag.etf} moved {pct(pr.etf)}{pr.stale ? " (no trades)" : ""}.</p>
+      </details>
     </div>
   );
 }

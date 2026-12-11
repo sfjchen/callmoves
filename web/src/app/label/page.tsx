@@ -21,7 +21,7 @@ export default async function LabelPage({ searchParams }: PageProps<"/label">) {
   const skip = Math.max(0, Math.floor(Number(sp.o)) || 0);
   const asked = typeof sp.f === "string" ? FLAGS.find((f) => f.id === sp.f) : undefined;
   if (asked) {
-    return <LabelView key={asked.id} flag={asked} k={k} done={done.size} total={FLAGS.length} offset={skip}
+    return <LabelView key={asked.id} flag={asked} k={k} done={done.size} offset={skip}
       prior={await savedLabel(asked.id)} />;
   }
   const todo = FLAGS.filter((f) => !done.has(f.id)).sort((a, b) => queueOrder(a.id) - queueOrder(b.id));
@@ -29,5 +29,5 @@ export default async function LabelPage({ searchParams }: PageProps<"/label">) {
     return <p className="mx-auto max-w-3xl">All {FLAGS.length} flags are labeled. Thank you.</p>;
   }
   const o = Math.min(skip, todo.length - 1);
-  return <LabelView key={todo[o].id} flag={todo[o]} k={k} done={done.size} total={FLAGS.length} offset={o} />;
+  return <LabelView key={todo[o].id} flag={todo[o]} k={k} done={done.size} offset={o} />;
 }
