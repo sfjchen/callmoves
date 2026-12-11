@@ -68,6 +68,15 @@ test("guess mode sends nothing spoken after the cut", async ({ request }) => {
     !before.some((b) => b.includes(s.text) || s.text.includes(b) && b.length >= 40));
   expect(later.length).toBeGreaterThan(0);
   for (const s of later) expect(html).not.toContain(s.text.slice(0, 60));
+  // the top moment's own return and every after_call consensus stay out of the page too
+  const top = full.moments[0];
+  for (const k of ["adj_ret_5m", "ret_5m", "etf_ret_5m"] as const) {
+    if (String(top[k]).length > 6) expect(html).not.toContain(String(top[k])); // skips a bare 0
+  }
+  for (const e of (full.estimates as { basis: string; consensus: number }[]).filter((x) => x.basis === "after_call")) {
+    expect(html).not.toContain(String(e.consensus));
+  }
+  expect(html).toContain("Going in");
 });
 
 test("API rejects a malformed submission without queuing it", async ({ request }) => {

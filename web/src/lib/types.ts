@@ -33,6 +33,8 @@ export type Moment = {
   speaker: string;
   name?: string | null;
   quote: string;
+  metric?: string; // what the claim is about, "Markets NII"
+  kind?: "guidance" | "result" | "qualitative" | string;
   novel: boolean;
   matched_doc: string | null;
   adj_ret_5m: number;

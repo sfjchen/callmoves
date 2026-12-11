@@ -1,0 +1,67 @@
+// Guess-mode helpers: where the call is cut, which bars and consensus figures may reach the browser before the guess,
+// and the "Going in" chips that tell a reader what the market already knew. Everything here uses only data dated
+// before the cut, so none of it can leak the answer.
+import type { Bar, CallOutput, Estimate, Moment } from "@/lib/types";
+import { clock, dir, money, pct } from "@/lib/format";
+
+const MIN_MS = 60_000;
+
+export type GuessInfo = {
+  ms: number; quote: string; speaker: string; name?: string | null; bench: string;
+  // pre-call facts of the top moment: its novelty against the release and prior call, and what it claims about
+  novel: boolean; matchedDoc: string | null; metric?: string; kind?: string;
+};
+
+export type Chip = { label: string; text: string; tone: "up" | "down" | "flat" };
+
+/**
+ * Returns the wall-clock time in ms of the top moment's start, the instant the guess-mode call is cut.
+ */
+export function cutMs(call: CallOutput, top: Moment): number {
+  return new Date(call.call.call_start).getTime() - (call.call.audio_offset_ms ?? 0) + top.t0_ms;
+}
+
+/**
+ * Returns the bars whose 1-minute interval closed at or before the cut, so none covers a minute after the quote.
+ */
+export function barsBefore(bars: Bar[], cut: number): Bar[] {
+  return bars.filter((b) => new Date(b.ts).getTime() + MIN_MS <= cut);
+}
+
+/**
+ * Returns the consensus figures safe to show before a guess: only those fixed with the report or before the call,
+ * never an after_call one, which already reflects the call.
+ */
+export function knownEstimates(est: Estimate[] | undefined): Estimate[] {
+  return (est ?? []).filter((e) => e.basis !== "after_call");
+}
+
+/**
+ * Builds the "Going in" chips from the guess facts, the bars before the cut and the known consensus: the headline
+ * against consensus, the stock's move against its benchmark so far, and whether the quote is news. Chips with no
+ * data are left out. fromMs is the chart's first minute, 45 min before the call.
+ */
+export function goingIn(ticker: string, g: GuessInfo, bars: Bar[], est: Estimate[] | undefined,
+  fromMs: number): Chip[] {
+  const out: Chip[] = [];
+  const beats = knownEstimates(est).filter((e) => e.role === "reported" && e.actual != null && e.surprise_pct != null);
+  if (beats.length) {
+    out.push({ label: "Headline", tone: dir(beats[0].surprise_pct!), text: beats.map((e) => {
+      const s = e.surprise_pct!;
+      return `${e.metric === "eps" ? "EPS" : "Revenue"} ${money(e, e.actual!)} vs ${money(e, e.consensus)} est, ` +
+        `${s > 0 ? "beat" : s < 0 ? "missed" : "in line"} ${(Math.abs(s) * 100).toFixed(1)}%`;
+    }).join(" · ") });
+  }
+  // the same window and compounding as the chart, so the chip matches the line the reader sees
+  const vis = bars.filter((b) => new Date(b.ts).getTime() >= fromMs);
+  if (vis.length > 1) {
+    const move = (1 + vis[vis.length - 1].cum_adj_ret) / (1 + vis[0].cum_adj_ret) - 1;
+    out.push({ label: "So far", tone: dir(move),
+      text: `${ticker} ${pct(move, 1)} vs ${g.bench} since ${clock(vis[0].ts)} ET` });
+  }
+  const news = g.novel ? "New vs the release" :
+    g.matchedDoc === "prior_call" ? "Already said on the last call" : "Already in the release";
+  const about = [g.metric, g.kind].filter(Boolean).join(", ");
+  out.push({ label: "This line", tone: "flat", text: [news, about].filter(Boolean).join(" · ") });
+  return out;
+}

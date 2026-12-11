@@ -9,9 +9,10 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternal
 import {
   Bar, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import type { CallOutput, Estimate, Moment, Segment } from "@/lib/types";
+import type { CallOutput, Moment, Segment } from "@/lib/types";
+import { goingIn, type GuessInfo } from "@/lib/guess";
 import {
-  clock, dir, DIR_HEX, DIR_TEXT, mmss, PAL, pct, shortQuarter, shortSpeaker, SPILL_LABEL, TZ, WINDOW_MS,
+  clock, dir, DIR_HEX, DIR_TEXT, mmss, money, PAL, pct, shortQuarter, shortSpeaker, SPILL_LABEL, TZ, WINDOW_MS,
 } from "@/lib/format";
 import Comps from "@/components/comps";
 import { usePageKeys } from "@/lib/hotkeys";
@@ -102,7 +103,7 @@ function copyLink(rank: number): Promise<boolean> {
  */
 export default function Replay({ data: initial, baseline = false, initialRank, guess }: {
   data: CallOutput; baseline?: boolean; initialRank?: number;
-  guess?: { ms: number; quote: string; speaker: string; name?: string | null; bench: string };
+  guess?: GuessInfo;
 }) {
   const [full, setFull] = useState<CallOutput | null>(null); // the whole call, fetched once the guess is in
   const [result, setResult] = useState<({ right: boolean } & ReturnType<typeof recordGuess>) | null>(null);
@@ -195,6 +196,10 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const flaggedCount = data.bars.filter((b) => b.flagged).length;
   const est = (data.estimates ?? []).filter((e) => e.role === "reported");
   const lead = data.moments[0];
+  // built from the server's cut call (initial), so it holds only bars and consensus dated before the quote
+  const chips = useMemo(() => guess ? goingIn(initial.call.ticker, guess, initial.bars,
+    initial.estimates, new Date(initial.call.call_start).getTime() - BEFORE_MS) : [],
+    [guess, initial.bars, initial.estimates, initial.call.ticker, initial.call.call_start]);
   const activeMoment = data.moments.find((m) => m.seg_id === active?.seg_id);
   const benchLabel = benchName(data);
   // The adjusted return of each stretch of the chart, so a reader sees where the day's move happened before reading
@@ -445,6 +450,15 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
           </blockquote>
           {!result ? (
             <>
+              <ul className="mt-3 flex flex-col gap-1.5 text-sm" aria-label="Going in">
+                {chips.map((c) => (
+                  <li key={c.label} className="grid grid-cols-[5.5rem_1fr] items-baseline gap-x-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted">{c.label}</span>
+                    <span className={`tabular ${DIR_TEXT[c.tone]}`}>{c.text}</span>
+                  </li>
+                ))}
+                <li className="text-xs text-muted">Is this better or worse than expected?</li>
+              </ul>
               <p className="mt-3 text-xl font-semibold leading-snug">
                 Over the next 5 minutes, did {data.call.ticker} beat or trail {guess.bench}?
               </p>
@@ -785,13 +799,6 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
       </details>}
     </div>
   );
-}
-
-/**
- * Formats an EPS in dollars or a revenue in $B or $M.
- */
-function money(e: Estimate, x: number): string {
-  return e.metric === "eps" ? `$${x.toFixed(2)}` : x >= 1e9 ? `$${(x / 1e9).toFixed(1)}B` : `$${(x / 1e6).toFixed(0)}M`;
 }
 
 /**

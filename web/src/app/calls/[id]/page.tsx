@@ -7,13 +7,13 @@ import { notFound } from "next/navigation";
 import { getCall } from "@/lib/data";
 import type { Bar, CallOutput, Segment } from "@/lib/types";
 import { dir, shortQuarter } from "@/lib/format";
+import { barsBefore, cutMs, knownEstimates } from "@/lib/guess";
 import { benchName, momentLine, NO_MOMENT, sharedMoment } from "@/lib/share";
 import Replay from "@/components/replay";
 import StudyBar from "@/components/study-bar";
 
 export const dynamic = "force-dynamic";
 const GUESS_LINE = "Hear the call up to its biggest moment, then guess which way the stock went.";
-const MIN_MS = 60_000;
 
 /**
  * Returns the call with everything derived from prices removed (moments, claims, flags, per-turn returns, the comps
@@ -25,7 +25,7 @@ function strip(call: CallOutput, keepBar: (b: Bar) => boolean, keepSeg: (s: Segm
   const { id, ticker, quarter, company, call_start, etf, themes } = call.summary;
   return {
     call: call.call, call_end: call.call_end, llm_used: call.llm_used, qa_start_ms: call.qa_start_ms,
-    estimates: call.estimates?.filter((e) => e.basis !== "after_call"), moments: [], candidate_seg_ids: [],
+    estimates: knownEstimates(call.estimates), moments: [], candidate_seg_ids: [],
     n_claims: 0, summary: { id, ticker, quarter, company, call_start, etf, themes, spark: [], top_moment: null },
     bars: call.bars.filter(keepBar).map((b) => ({ ts: b.ts, cum_adj_ret: b.cum_adj_ret, vol_mult: b.vol_mult,
       flagged: false })),
@@ -70,10 +70,12 @@ export default async function CallPage({ params, searchParams }: PageProps<"/cal
   if (!call) notFound();
   const top = call.moments[0];
   if (sp.guess === "1" && top && !call.open_reaction && dir(top.adj_ret_5m) !== "flat") {
-    const cut = new Date(call.call.call_start).getTime() - (call.call.audio_offset_ms ?? 0) + top.t0_ms;
-    const data = strip(call, (b) => new Date(b.ts).getTime() + MIN_MS <= cut, (s) => s.t0_ms <= top.t0_ms);
+    const cut = cutMs(call, top);
+    const data = strip(call, (b) => barsBefore([b], cut).length > 0, (s) => s.t0_ms <= top.t0_ms);
+    // only the quote and its pre-call facts go to the browser, never adj_ret_5m or anything after the cut
     return <Replay data={data} guess={{ ms: top.t0_ms, quote: top.quote, speaker: top.speaker,
-      name: top.name, bench: benchName(call) }} />;
+      name: top.name, bench: benchName(call), novel: top.novel, matchedDoc: top.matched_doc, metric: top.metric,
+      kind: top.kind }} />;
   }
   const pid = typeof sp.p === "string" && /^[A-Za-z0-9-]{4,40}$/.test(sp.p) ? sp.p : null;
   const study = pid && (sp.study === "callmoves" || sp.study === "baseline") ? sp.study : null;
