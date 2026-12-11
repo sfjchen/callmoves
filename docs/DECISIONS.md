@@ -4,6 +4,7 @@ Dated design decisions, newest first. Each says what changed and why, so an agen
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-10 | Claude tags each claim's tone (positive, negative, neutral for its value), and the score multiplies by 1 when the tone matches the sign of the 5-minute adjusted move, 0.6 when neutral, 0.25 when it runs against it (`score.TONE_WEIGHT`, cached in `llm_tone.json`) | GS Q3-2026's top moment was a hedge ("there won't be bumps") before a +0.58% move, while the bullish lines just before it fit. Tone is read from the quote alone, never the price |
 | 2026-12-10 | /submit needs only a ticker and quarter: the worker finds the audio on stockanalysis.com, the releases on EDGAR and the start in the release, else from the Quartr upload time | Visitors do not know where call audio lives, and 62 library calls came from these 2 sources |
 | 2026-12-04 | A statement spoken after its price event began is graded at most medium (15 moments moved from high) | Prices may have shaped what was said |
 | 2026-12-04 | Numbers match only within a unit: percent, basis points, magnitudes | "18 basis points" matched an "18%" sentence and read as old news |

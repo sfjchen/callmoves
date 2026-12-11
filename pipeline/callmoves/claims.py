@@ -47,7 +47,8 @@ def split_sentences(text: str) -> list[str]:
 
 
 def extract_claims_rules(segments: list[Segment]) -> list[Claim]:
-    """Extracts claims from management sentences that carry a number or guidance wording, with no API call."""
+    """Extracts claims from management sentences that carry a number or guidance wording, with no API call. Rules
+    cannot read tone, so every claim is neutral."""
     claims: list[Claim] = []
     for seg in segments:
         if not is_management(seg.speaker):
@@ -73,7 +74,7 @@ def extract_claims_rules(segments: list[Segment]) -> list[Claim]:
             claims.append(Claim(
                 claim_id=len(claims), seg_id=seg.seg_id, speaker=seg.speaker, quote=sent,
                 metric=metric or "number", value=num.group(0).strip() if num else None,
-                period=per.group(0) if per else None, kind=kind, ts=_claim_ts(seg, sent),
+                period=per.group(0) if per else None, kind=kind, tone="neutral", ts=_claim_ts(seg, sent),
             ))
     return claims
 
@@ -85,6 +86,7 @@ class _ClaimLLM(BaseModel):
     value: str | None = None
     period: str | None = None
     kind: Literal["guidance", "result", "qualitative"]
+    tone: Literal["positive", "negative", "neutral"]
 
 
 class _ClaimsLLM(BaseModel):
@@ -92,12 +94,19 @@ class _ClaimsLLM(BaseModel):
 
 
 CHUNK_CHARS = 6000
+TONE_BATCH = 40
+TONE_RULE = (
+    "what the statement implies for the company's value as an investor would read it: positive (better results, "
+    "raised outlook, strong demand), negative (weaker results, lowered outlook, risks, cautions and hedges such as "
+    "'there may be bumps ahead') or neutral (no lean either way, e.g. a fact restated without a direction)."
+)
 
 _SYSTEM = (
     "You extract financial claims from earnings-call speaker turns. A claim is one sentence that states a number, "
     "a change in guidance, or a material statement about the business (demand, pricing, margins, capital return, "
     "risk). Skip pleasantries, transitions and analysts' questions. For each claim return the seg_id of the turn it "
-    "came from and `quote`, the sentence copied verbatim from that turn. kind is guidance, result or qualitative."
+    "came from and `quote`, the sentence copied verbatim from that turn. kind is guidance, result or qualitative. "
+    + "tone is " + TONE_RULE
 )
 
 
@@ -125,10 +134,39 @@ def extract_claims(segments: list[Segment]) -> tuple[list[Claim], bool]:
                         continue
                     claims.append(Claim(claim_id=len(claims), seg_id=seg.seg_id, speaker=seg.speaker,
                                         quote=c.quote.strip(), metric=c.metric, value=c.value, period=c.period,
-                                        kind=c.kind, ts=_claim_ts(seg, c.quote)))
+                                        kind=c.kind, tone=c.tone, ts=_claim_ts(seg, c.quote)))
             return claims, True
         except Exception as e:
             if llm.strict():   # an owner-added call publishes Claude's claims or nothing
                 raise
             print(f"claude extraction failed, using rules: {str(e)[:160]}")
     return extract_claims_rules(segments), False
+
+
+class ToneLabel(BaseModel):
+    claim_id: int
+    tone: Literal["positive", "negative", "neutral"]
+
+
+class _TonesLLM(BaseModel):
+    tones: list[ToneLabel]
+
+
+TONE_SYSTEM = (
+    "You label the tone of claims from an earnings call. For each numbered claim return its claim_id and tone, "
+    + TONE_RULE + " Judge the sentence alone. You are not told how the stock moved."
+)
+
+
+def judge_tone(claims: list[Claim]) -> list[ToneLabel]:
+    """Returns a tone label for every claim that has none (claims extracted before the schema carried tone), from
+    Claude in batches of TONE_BATCH. Claude sees only the quote and its metric, never a price, so the label cannot
+    lean on the move it is later compared with. A claim Claude skips stays untoned."""
+    todo = [c for c in claims if c.tone is None]
+    out: list[ToneLabel] = []
+    for i in range(0, len(todo), TONE_BATCH):
+        batch = todo[i:i + TONE_BATCH]
+        ids = {c.claim_id for c in batch}
+        body = "\n".join(f"[claim_id {c.claim_id}] ({c.metric}) {c.quote}" for c in batch)
+        out += [t for t in llm.parse(TONE_SYSTEM, body, _TonesLLM, max_tokens=4000).tones if t.claim_id in ids]
+    return out

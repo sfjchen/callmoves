@@ -218,3 +218,26 @@ def test_number_regex_needs_a_real_unit_after_the_dollar_figure():
         "$3 million", "$3 billion", "$3bn", "$3mn", "$3m", "$3B", "$3k"]
     assert _num_values("$3 more") == {("usd", 3.0)}
     assert _num_values("$3bn") == {("usd", 3e9)}
+
+
+def test_rule_claims_are_neutral_and_tone_pass_labels_only_untoned_claims(monkeypatch):
+    from conftest import claim, segs
+
+    from callmoves import claims as cl
+    from callmoves import llm
+
+    rules = extract_claims_rules(segs([(1, "CFO", "Revenue grew 12% to $4.1 billion.")]))
+    assert rules and all(c.tone == "neutral" for c in rules)
+    ss = segs([(1, "CFO", "a"), (2, "CFO", "b")])
+    old, done = claim(0, ss[0]), claim(1, ss[1], tone="positive")
+    seen = []
+
+    def fake(system, body, schema, **kw):
+        """Labels every claim in the prompt negative and records the prompt."""
+        seen.append(body)
+        return schema(tones=[cl.ToneLabel(claim_id=0, tone="negative"), cl.ToneLabel(claim_id=9, tone="positive")])
+
+    monkeypatch.setattr(llm, "parse", fake)
+    assert [t.model_dump() for t in cl.judge_tone([old, done])] == [{"claim_id": 0, "tone": "negative"}]
+    assert "[claim_id 0]" in seen[0] and "[claim_id 1]" not in seen[0]
+    assert "adj" not in cl.TONE_SYSTEM.lower() and "price" not in seen[0].lower()
