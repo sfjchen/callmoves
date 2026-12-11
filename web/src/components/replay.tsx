@@ -5,7 +5,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Bar, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -17,7 +17,7 @@ import Comps from "@/components/comps";
 import { usePageKeys } from "@/lib/hotkeys";
 import { ak } from "@/lib/keymap";
 import { getStored, setStored, useStored } from "@/lib/local";
-import { benchName, clip } from "@/lib/share";
+import { benchName, clip, momentLine } from "@/lib/share";
 
 const MAX_TICKS = 40;  // more search matches than this would fill the chart with ticks, so it shows none
 const BEFORE_MS = 45 * 60_000; // chart window: 45 min before the call ...
@@ -28,6 +28,8 @@ const MIN_RATE = 0.5, MAX_RATE = 2, RATE_STEP = 0.25; // playback speed range an
 const SEEK_S: Record<string, number> = { back: -5, fwd: 5, back30: -30, fwd30: 30 }; // seek shortcuts, in seconds
 const SAVE_MS = 5000;          // the playback position is saved at most this often while playing
 const RESUME_MIN_MS = 10_000;  // a saved position this close to the call start is not worth offering
+const GLIDE_MS = 450;          // the chart cursor glides this long to a jump ...
+const GLIDE_MIN_MS = 5000;     // ... of more than this, and snaps on playback ticks
 
 type Point = { t: number; cum: number; vol_mult: number; flagged: boolean };
 
@@ -57,17 +59,36 @@ function motion(): ScrollBehavior {
 }
 
 /**
- * Copies the link to moment `rank` without the study parameters, or shows it in a prompt where the clipboard is
- * blocked. Resolves true when it reached the clipboard.
+ * Subscribes to nothing: the mounted check in Replay never changes after hydration.
  */
-function copyLink(rank: number): Promise<boolean> {
-  const url = `${window.location.origin}${window.location.pathname}?m=${rank}`;
+function noSub(): () => void {
+  return () => {};
+}
+
+/**
+ * Returns the link to moment `rank` without the study parameters.
+ */
+function momentUrl(rank: number): string {
+  return `${window.location.origin}${window.location.pathname}?m=${rank}`;
+}
+
+/**
+ * Copies text, or shows it in a prompt where the clipboard is blocked. Resolves true when it reached the clipboard.
+ */
+function copyText(text: string): Promise<boolean> {
   // navigator.clipboard is undefined outside a secure context, such as plain http on a LAN address
-  return (navigator.clipboard?.writeText(url) ?? Promise.reject(new Error("no clipboard")))
+  return (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard")))
     .then(() => true, () => {
-      try { window.prompt("Copy this link", url); } catch { /* embedded browsers without prompt() */ }
+      try { window.prompt("Copy this", text); } catch { /* embedded browsers without prompt() */ }
       return false;
     });
+}
+
+/**
+ * Copies the link to moment `rank`.
+ */
+function copyLink(rank: number): Promise<boolean> {
+  return copyText(momentUrl(rank));
 }
 
 /**
@@ -111,6 +132,29 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const lastSave = useRef(0);
   const posKey = `cm_pos_${data.summary.id}`;
   const rate = clamp(Math.round((Number(useStored("cm_rate")) || 1) / RATE_STEP) * RATE_STEP, MIN_RATE, MAX_RATE);
+  // the first-visit "how to jump" hint, gone after the first jump. The server cannot read localStorage, so the hint
+  // waits for the browser, else returning readers would see it flash on every load
+  const mounted = useSyncExternalStore(noSub, () => true, () => false);
+  const hintStored = useStored("cm_hint");
+  const hintSeen = !mounted || hintStored !== null;
+  // The chart's cursor line glides to a jump with an ease-out, so the eye follows it from the old spot to the new
+  // one. Playback ticks and reduced-motion readers snap. Only the line glides: the transcript and cards use cursorMs.
+  const [glideMs, setGlideMs] = useState(cursorMs);
+  const glideFrom = useRef(cursorMs);
+  useEffect(() => {
+    const a = glideFrom.current, t0 = performance.now();
+    const snap = Math.abs(cursorMs - a) < GLIDE_MIN_MS ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = snap ? 1 : Math.min(1, (now - t0) / GLIDE_MS), v = a + (cursorMs - a) * (1 - (1 - k) ** 3);
+      glideFrom.current = v;
+      setGlideMs(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [cursorMs]);
 
   // Moves the cursor and, when the audio is more than 0.5 s off, the audio with it. Every seek is on purpose, so the
   // transcript follows again and a saved position is no longer offered.
@@ -118,20 +162,29 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
     setCursorMs(ms);
     setFollow(true);
     setResume(null);
+    if (!hintSeen) setStored("cm_hint", "1");
     const a = audioRef.current;
     if (a && Math.abs(a.currentTime * 1000 - ms) > 500) a.currentTime = ms / 1000;
   }
 
-  const points: Point[] = useMemo(
-    () =>
-      data.bars
-        .map((b) => ({
-          t: new Date(b.ts).getTime() - start, cum: b.cum_adj_ret * 100, vol_mult: b.vol_mult, flagged: b.flagged,
-        }))
-        .filter((p) => p.t >= offset - BEFORE_MS && p.t <= endMs + AFTER_MS),
-    [data.bars, start, offset, endMs],
-  );
-  const cursorPoint = useMemo(() => nearest(points, cursorMs), [points, cursorMs]);
+  // the bars' cumulative return starts at the first bar of the day, so the chart rebases it to 0 at its first
+  // visible minute: the cursor and axis then read as the move since the chart's left edge, as the title says
+  const points: Point[] = useMemo(() => {
+    const vis = data.bars.filter((b) => {
+      const t = new Date(b.ts).getTime() - start;
+      return t >= offset - BEFORE_MS && t <= endMs + AFTER_MS;
+    });
+    const base = 1 + (vis[0]?.cum_adj_ret ?? 0);
+    return vis.map((b) => ({
+      t: new Date(b.ts).getTime() - start, cum: ((1 + b.cum_adj_ret) / base - 1) * 100, vol_mult: b.vol_mult,
+      flagged: b.flagged,
+    }));
+  }, [data.bars, start, offset, endMs]);
+  // a bar is stamped with its minute's start and closes 1 minute later, so readouts use the last bar closed by then,
+  // which keeps the cursor value the same before and after a guess reveals the rest of the call
+  const closedAt = useMemo(() => (t: number) => points.findLast((p) => p.t + 60_000 <= t) ?? points[0] ?? null,
+    [points]);
+  const cursorPoint = useMemo(() => closedAt(cursorMs), [closedAt, cursorMs]);
   const active = useMemo(() => activeSegment(data.segments, cursorMs), [data.segments, cursorMs]);
   const byTime = useMemo(() => [...data.moments].sort((a, b) => a.t0_ms - b.t0_ms), [data.moments]);
   // filtering waits for typing to pause, and 1 letter matches nearly every turn, so search starts at 2
@@ -142,18 +195,19 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const flaggedCount = data.bars.filter((b) => b.flagged).length;
   const est = (data.estimates ?? []).filter((e) => e.role === "reported");
   const lead = data.moments[0];
+  const activeMoment = data.moments.find((m) => m.seg_id === active?.seg_id);
   const benchLabel = benchName(data);
   // The adjusted return of each stretch of the chart, so a reader sees where the day's move happened before reading
   // any single moment: from the first bar to the call start, the prepared remarks, the Q&A and the bars after it.
   const stretches = useMemo(() => {
-    const at = (t: number) => points.findLast((p) => p.t <= t) ?? points[0];
+    const at = (t: number) => closedAt(t) ?? points[0];
     const cuts: [string, number, number][] = [
       ["Before the call", points[0]?.t ?? 0, offset], ["Prepared remarks", offset, qaMs ?? endMs],
-      ["Q&A", qaMs ?? endMs, endMs], ["After", endMs, points[points.length - 1]?.t ?? 0],
+      ["Q&A", qaMs ?? endMs, endMs], ["After", endMs, (points[points.length - 1]?.t ?? 0) + 60_000],
     ];
     return cuts.filter(([, a, b]) => points.length > 1 && at(b).t > at(a).t)
       .map(([name, a, b]) => ({ name, ret: (1 + at(b).cum / 100) / (1 + at(a).cum / 100) - 1 }));
-  }, [points, offset, qaMs, endMs]);
+  }, [points, closedAt, offset, qaMs, endMs]);
 
   // Moves the cursor to a moment, keeps it in the URL as ?m=<rank> without a reload so the link can be shared, and
   // on phones where the panels stack scrolls to the transcript.
@@ -189,7 +243,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   function run(id: string, key: string): boolean {
     const a = audioRef.current;
     const idx = active ? data.segments.indexOf(active) : -1;
-    const m = data.moments.find((x) => x.seg_id === active?.seg_id) ?? lead;
+    const m = activeMoment ?? lead;
     const go = (ms: number | undefined) => {
       if (ms === undefined) return false;
       seek(ms);
@@ -433,7 +487,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
               {data.moments.map((m) => (
                 <button key={m.rank} onClick={() => select(m)} aria-keyshortcuts={String(m.rank)}
                   className={`tap tabular rounded-full border px-2 py-0.5 hover:bg-white ${active?.seg_id === m.seg_id ?
-                    "border-mark bg-white" : "border-line"}`}>
+                    "border-mark bg-mark-bg font-semibold" : "border-line"}`}>
                   <span className="font-semibold text-mark">{m.rank}</span> {clock(m.ts)}{" "}
                   <span className={DIR_TEXT[dir(m.adj_ret_5m)]}>{pct(m.adj_ret_5m)}</span>
                 </button>
@@ -444,6 +498,16 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
               )}
               <span className="hidden lg:inline ml-auto text-muted">Press <kbd>?</kbd> for keyboard shortcuts</span>
             </div>
+          )}
+          {!hintSeen && data.moments.length > 1 && (
+            <p className="cm-hint mt-2 flex flex-wrap items-center gap-x-2 rounded bg-highlight/60 px-2 py-1 text-xs
+              text-ink">
+              <span><b>Try it:</b> click a numbered dot on the chart or a chip above to jump to that moment
+                <span className="hidden lg:inline">, or press <kbd>1</kbd>-<kbd>{data.moments.length}</kbd></span>.
+                Chart, transcript and audio follow.</span>
+              <button onClick={() => setStored("cm_hint", "1")}
+                className="tap ml-auto rounded px-1.5 underline underline-offset-2 hover:bg-surface">Got it</button>
+            </p>
           )}
         </section>
       )}
@@ -558,7 +622,12 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                     stroke={i === hit ? PAL.ink : PAL.faint} strokeWidth={i === hit ? 2 : 1.25}
                   />
                 ))}
-                <ReferenceLine yAxisId="ret" x={cursorMs} stroke={PAL.ink} strokeDasharray="4 3" />
+                {activeMoment && !hide && (() => {
+                  const p = nearest(points, activeMoment.t0_ms);
+                  return p && <ReferenceDot key={`pulse-${activeMoment.rank}`} yAxisId="ret" x={p.t} y={p.cum} r={9}
+                    fill="none" stroke={PAL.mark} strokeWidth={2} className="cm-pulse" />;
+                })()}
+                <ReferenceLine yAxisId="ret" x={glideMs} stroke={PAL.ink} strokeDasharray="4 3" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -621,13 +690,16 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                 <MomentCard
                   key={m.rank} m={m} atOpen={!!data.open_reaction} active={active?.seg_id === m.seg_id}
                   onSelect={() => select(m)}
+                  cite={`${data.call.ticker} ${data.call.quarter}, ${new Date(data.call.call_start)
+                    .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: TZ })}, ` +
+                    momentLine(data, m, Infinity)}
                 />
               ))}
             </ol>
           )}
           {data.context && !data.open_reaction && (
             <Comps ctx={data.context} ticker={data.call.ticker} start={data.call.call_start} end={data.call_end}
-              moment={data.moments.find((m) => m.seg_id === active?.seg_id) ?? lead} />
+              moment={activeMoment ?? lead} />
           )}
         </section>}
 
@@ -702,15 +774,15 @@ function money(e: Estimate, x: number): string {
  * Renders 1 ranked moment: rank, time, quote and adjusted return, with the evidence and a Copy link button shown only
  * while it is active. Low-confidence moments have a dashed border.
  */
-function MomentCard({ m, atOpen, active, onSelect }: {
-  m: Moment; atOpen: boolean; active: boolean; onSelect: () => void;
+function MomentCard({ m, atOpen, active, onSelect, cite }: {
+  m: Moment; atOpen: boolean; active: boolean; onSelect: () => void; cite: string;
 }) {
   const d = dir(m.adj_ret_5m);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"" | "link" | "quote">("");
   return (
     <li className="relative">
       <button onClick={onSelect} className={`w-full text-left rounded-md border p-2.5 hover:bg-white ${active ?
-        "border-mark bg-white" : `border-line ${m.confidence === "low" ? "border-dashed" : ""}`}`}>
+        "cm-flash border-mark bg-white" : `border-line ${m.confidence === "low" ? "border-dashed" : ""}`}`}>
         <div className="flex items-center gap-2 text-xs text-muted">
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-mark text-white
             font-semibold">{m.rank}</span>
@@ -751,10 +823,16 @@ function MomentCard({ m, atOpen, active, onSelect }: {
         )}
       </button>
       {active && (
-        <button onClick={() => void copyLink(m.rank).then(setCopied)} onBlur={() => setCopied(false)}
-          aria-keyshortcuts={ak("copy")}
-          className="absolute bottom-2.5 right-2.5 text-xs text-accent hover:underline underline-offset-2">
-          {copied ? "Copied" : "Copy link"}</button>
+        <div className="absolute bottom-2.5 right-2.5 flex gap-3 text-xs">
+          <button onClick={() => void copyText(`${cite} (${momentUrl(m.rank)})`).then((ok) => setCopied(ok ? "quote" : ""))}
+            onBlur={() => setCopied("")} title="Copies a citable line for a note: time, move, speaker, quote and link"
+            className="text-accent hover:underline underline-offset-2">
+            {copied === "quote" ? "Copied" : "Copy citation"}</button>
+          <button onClick={() => void copyLink(m.rank).then((ok) => setCopied(ok ? "link" : ""))}
+            onBlur={() => setCopied("")} aria-keyshortcuts={ak("copy")}
+            className="text-accent hover:underline underline-offset-2">
+            {copied === "link" ? "Copied" : "Copy link"}</button>
+        </div>
       )}
     </li>
   );

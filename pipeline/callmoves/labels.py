@@ -274,17 +274,19 @@ def report() -> None:
     """Prints label counts per rater, Cohen's kappa per rater pair, and precision at 3 and 5 of the shipped moments
     per tier. A moment is scored when its price event is a labeled flag of the tier, and is a hit when its statement
     lies within GOLD_TOL of the labeled statement; flags labeled none, release, market or other make every moment
-    on them a miss."""
+    on them a miss. 2 baselines are scored on the same flags: the last sentence that starts in the 5 minutes before the
+    flagged minute, and a random sentence from those 5 minutes (its expected hit rate)."""
     flags = load_flags()
     rows = fetch_labels()
     by_rater: dict[str, dict[str, dict]] = defaultdict(dict)
     for r in rows:
         by_rater[r["rater"]][r["flag_id"]] = r
-    sent_t = {}
+    sent_t, near_t = {}, {}
     for f in flags:
         _, meta, segs, _ = load_folder(f["call_id"])
-        sent_t[f["id"]] = [s["t_ms"] for s in sentences(meta, segs, datetime.fromisoformat(f["start"]),
-                                                         RICH_BEFORE_MIN)]
+        start = datetime.fromisoformat(f["start"])
+        sent_t[f["id"]] = [s["t_ms"] for s in sentences(meta, segs, start, RICH_BEFORE_MIN)]
+        near_t[f["id"]] = [s["t_ms"] for s in sentences(meta, segs, start, 5) if s["ts"] < start]
     print(f"{len(flags)} flags in {len({f['call_id'] for f in flags})} calls. Labels per rater: "
           f"{ {k: len(v) for k, v in by_rater.items()} }")
     raters = sorted(by_rater)
@@ -312,7 +314,9 @@ def report() -> None:
             outs[f] = CallOutput.model_validate_json(p.read_text())
     for tier, labs in tiers.items():
         for k in (3, 5):
-            hits = n = 0
+            hits = n = last = 0
+            rand = 0.0
+            tol = GOLD_TOL.total_seconds() * 1000
             for cid, out in outs.items():
                 for m in out.moments[:k]:
                     if m.nearest_flag_min < 0:
@@ -325,9 +329,14 @@ def report() -> None:
                     lab = labs[fl["id"]]
                     n += 1
                     t = (m.ts - out.call.call_start).total_seconds() * 1000 + out.call.audio_offset_ms
-                    hits += lab["choice"] == "statement" and abs(t - lab["t_ms"]) <= GOLD_TOL.total_seconds() * 1000
+                    st, near = lab["choice"] == "statement", near_t[fl["id"]]
+                    hits += st and abs(t - lab["t_ms"]) <= tol
+                    last += bool(st and near and abs(near[-1] - lab["t_ms"]) <= tol)
+                    rand += sum(abs(x - lab["t_ms"]) <= tol for x in near) / len(near) if st and near else 0.0
             print(f"{tier}: {len(labs)} labeled flags, precision@{k} = "
-                  f"{'n/a' if n == 0 else f'{hits / n:.2f}'} ({hits}/{n} scored moments)")
+                  f"{'n/a' if n == 0 else f'{hits / n:.2f}'} ({hits}/{n} scored moments)" +
+                  (f", last sentence before the flagged minute {last / n:.2f} ({last}/{n}), random sentence in the 5 minutes "
+                   f"{rand / n:.2f}" if n else ""))
     print(f"label kinds: { {r: dict(Counter(x['choice'] for x in v.values())) for r, v in by_rater.items()} }")
 
 

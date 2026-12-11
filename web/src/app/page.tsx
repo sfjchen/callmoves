@@ -1,8 +1,10 @@
-// Library page: every processed call grouped by sector, as compact cards with the call's move against its sector
-// ETF, the top moment and the call's themes. Filter by ticker, company, quarter or sector, or by 1 theme with the chips
-// under the header, and sort by date or move size. j / k select a card, Enter opens it, / filters (LibraryKeys).
+// Library page: the landing hero (components/hero.tsx, hidden while a filter is on), then every processed call
+// grouped by sector, as compact cards with the call's move against its sector ETF, the top moment and the call's
+// themes. Filter by ticker, company, quarter or sector, or by 1 theme with the chips under the header, and sort by
+// date or move size. j / k select a card, Enter opens it, / filters (LibraryKeys).
 import type { Metadata } from "next";
 import Link from "next/link";
+import Hero from "@/components/hero";
 import LibraryKeys from "@/components/library-keys";
 import { listCalls } from "@/lib/data";
 import { ak } from "@/lib/keymap";
@@ -43,6 +45,8 @@ function Sparkline({ pts }: { pts: number[] }) {
  */
 function CallCard({ c }: { c: CallSummary }) {
   const end = c.spark[c.spark.length - 1] ?? 0, top = c.top_moment;
+  // a call with no trades recorded during it has no in-call bars, so its moments carry the move into the next session
+  const closed = c.spark.length === 0;
   const date = new Date(c.call_start).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZ });
   return (
     <Link href={`/calls/${c.id}`} data-row className="card card-hover block p-3 sm:p-3.5">
@@ -55,11 +59,13 @@ function CallCard({ c }: { c: CallSummary }) {
           {c.company && <div className="text-xs text-muted truncate">{c.company}</div>}
         </div>
         <div className="text-right">
-          <div className="flex items-center gap-1.5 justify-end">
-            <Sparkline pts={c.spark} />
-            <span className={`text-sm font-semibold tabular ${DIR_TEXT[dir(end)]}`}>{pct(end)}</span>
-          </div>
-          <div className="text-[11px] text-muted">call vs {c.etf ?? "sector"}</div>
+          {closed ? <div className="text-[11px] text-muted">no in-call trades<br />recorded</div> : <>
+            <div className="flex items-center gap-1.5 justify-end">
+              <Sparkline pts={c.spark} />
+              <span className={`text-sm font-semibold tabular ${DIR_TEXT[dir(end)]}`}>{pct(end)}</span>
+            </div>
+            <div className="text-[11px] text-muted">call vs {c.etf ?? "sector"}</div>
+          </>}
         </div>
       </div>
       {top ? (
@@ -69,7 +75,7 @@ function CallCard({ c }: { c: CallSummary }) {
             {top.speaker && <span className="truncate">{shortSpeaker(top.speaker, top.name)}</span>}
             <span className={`ml-auto shrink-0 text-sm font-semibold ${DIR_TEXT[dir(top.adj_ret_5m)]}`}>
               {pct(top.adj_ret_5m)}</span>
-            <span className="shrink-0">in 5 min</span>
+            <span className="shrink-0">{closed ? "by next session" : "in 5 min"}</span>
           </div>
           <p className="mt-0.5 text-sm leading-snug line-clamp-2">&ldquo;{top.quote}&rdquo;</p>
         </div>
@@ -113,12 +119,15 @@ export default async function Library({ searchParams }: PageProps<"/">) {
     groups.set(g, [...(groups.get(g) ?? []), c]);
   }
   const ordered = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  // the hero holds the page's h1, so with a filter on (no hero) the library title takes it
+  const hero = !q && !theme, Title = hero ? "h2" : "h1";
   return (
     <div className="mx-auto max-w-6xl">
       <LibraryKeys />
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 mb-4">
+      {hero && <Hero n={all.length} />}
+      <div id="library" className="scroll-mt-4 flex flex-wrap items-end gap-x-4 gap-y-2 mb-4">
         <div className="mr-auto">
-          <h1 className="text-2xl leading-tight">Call library</h1>
+          <Title className="text-xl leading-tight">Call library</Title>
           <p className="text-sm text-muted">
             {all.length} earnings calls. Each card shows the stock&rsquo;s move against its sector ETF over the call
             and the statement just before its biggest abnormal minute.{" "}

@@ -33,6 +33,18 @@ const TERMS: [string, string][] = [
   ["Next-open reaction", "For calls held while the US market is closed, the move at the next market open."],
 ];
 
+// How CallMoves differs from the tools a reader already has. Cells read Yes, No, or a short qualifier, so the
+// table works without color or icons.
+const TOOLS = ["Transcript services", "AI call summaries", "Charting", "CallMoves"];
+const DIFFS: [string, string[]][] = [
+  ["Words and price on 1 clock", ["No", "No", "No", "Yes"]],
+  ["Move measured against the sector ETF", ["No", "No", "Manual", "Yes"]],
+  ["Starts from the price, not the words", ["No", "No", "Price only", "Yes"]],
+  ["Verbatim quotes, checked against the transcript", ["Full text", "Paraphrased", "No", "Yes"]],
+  ["New vs already in the press release", ["No", "Sometimes", "No", "Yes"]],
+  ["Confidence grade and stated limits", ["No", "No", "No", "Yes"]],
+];
+
 /**
  * Renders the about page: what CallMoves does, how a call is processed, the glossary and the limits of the claims.
  */
@@ -48,6 +60,31 @@ export default function About() {
         <Link href="/" className="text-accent underline underline-offset-2">Open the library</Link> or{" "}
         <a href="/guess" className="text-accent underline underline-offset-2">guess a move</a>.
       </p>
+
+      <h2 id="differs" className="text-base mb-1 scroll-mt-4">How CallMoves differs</h2>
+      <p className="mb-2">
+        Transcript services (Bloomberg, FactSet, Seeking Alpha, Quartr) and AI summarizers give the words, and rank
+        what sounds important. Charting gives the price. CallMoves ranks what was being said when the stock moved.</p>
+      <div className="mb-5 overflow-x-auto" tabIndex={0} role="region" aria-label="How CallMoves differs, table">
+        <table className="w-full min-w-[34rem] text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-line text-left">
+              <th scope="col" className="py-1 pr-2 font-semibold">Feature</th>
+              {TOOLS.map((t) => <th key={t} scope="col" className={`py-1 px-2 font-semibold ${t === "CallMoves" ?
+                "bg-mark-bg text-ink" : ""}`}>{t}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {DIFFS.map(([f, cells]) => (
+              <tr key={f} className="border-b border-rule">
+                <th scope="row" className="py-1 pr-2 text-left font-normal">{f}</th>
+                {cells.map((c, i) => <td key={i} className={`py-1 px-2 ${i === 3 ? "bg-mark-bg font-semibold text-up" :
+                  c === "No" ? "text-muted" : ""}`}>{c}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h2 className="text-base mb-1">How a call is processed</h2>
       <ol className="list-decimal pl-5 mb-5 space-y-0.5">
