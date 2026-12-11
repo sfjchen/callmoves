@@ -24,7 +24,7 @@ async function axe(page: Page): Promise<string[]> {
 
 for (const [path, heading] of [
   ["/", /earnings call/i], [`/calls/${CALL}`, /Wells Fargo|WFC/], ["/submit", /submit/i], ["/study", /study|time/i],
-  ["/about", /how to read callmoves/i],
+  ["/about", /how to read callmoves/i], ["/demo", /5-minute tour/i],
 ] as const) {
   test(`${path} loads cleanly and passes axe`, async ({ page }) => {
     const errors = await open(page, path);
