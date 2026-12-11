@@ -51,7 +51,7 @@ const DIFFS: [string, string[]][] = [
  */
 export default function About() {
   return (
-    <div className="max-w-4xl text-[15px] leading-relaxed">
+    <div className="mx-auto max-w-4xl text-[15px] leading-relaxed">
       <h1 className="mb-2 text-2xl leading-tight">How to read CallMoves</h1>
       <p className="mb-6">
         CallMoves replays an earnings call on the stock&apos;s 1-minute prices and shows what was said just before
@@ -92,9 +92,10 @@ export default function About() {
       <h2 className="mb-2 text-lg">What it does not claim</h2>
       <ul className="mb-8 list-disc space-y-1 pl-5">
         <li>A moment is &ldquo;associated with&rdquo; a statement, never caused by it.</li>
-        <li>Prices move more during calls (lift 0.24, 95% interval 0.16 to 0.31, 432 calls).</li>
-        <li>No statement-level timing signal (14 held-out calls, interval includes 0), and nothing predicts a
-          move before it happens.</li>
+        <li>Prices move more in the call than while waiting for it (lift 0.24, 95% interval 0.16 to 0.31,
+          432 calls).</li>
+        <li>No statement-level timing signal (14 pre-registered held-out calls, interval includes 0), and
+          nothing predicts a move before it happens.</li>
       </ul>
 
       <details className="card px-4 py-3">
