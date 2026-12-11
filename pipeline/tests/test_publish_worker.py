@@ -102,7 +102,7 @@ def test_process_fails_when_the_release_has_no_readable_text(web, tmp_path, monk
     web["files.example.com/empty"] = (200, {"content-type": "text/html"}, b"<html><script>app()</script></html>")
     monkeypatch.setattr(worker.ingest, "main", lambda a: pytest.fail("ingest must not run"))
     sub = {"ticker": "X", "quarter": "Q1-2026", "release_url": "https://files.example.com/empty",
-           "audio_url": "https://files.example.com/call"}
+           "audio_url": "https://files.example.com/call", "call_start": "2026-04-15T08:30:00-04:00"}
     with pytest.raises(ValueError, match="no readable text"):
         worker.process(sub, tmp_path)
 

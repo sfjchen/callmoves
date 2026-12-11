@@ -7,7 +7,8 @@ per run, or locally:
     CALLMOVES_LLM=auto python -m callmoves.worker --batch calls.json   # owner-added calls, no queue, credits then plan
 
 A batch file is a JSON array of rows shaped like callmoves_submissions (ticker, quarter, company, etf, call_start,
-audio_url, release_url, prior_url). Batch calls skip the queue, so the GitHub worker never claims them, and land in
+audio_url, release_url, prior_url). Only ticker, quarter and etf are needed: `resolve` finds the
+rest. Batch calls skip the queue, so the GitHub worker never claims them, and land in
 data/<ticker>_<quarter> under CALLMOVES_WORK like the committed calls.
 """
 from __future__ import annotations
@@ -17,8 +18,9 @@ import ipaddress
 import json
 import os
 import socket
+import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -28,6 +30,7 @@ from . import ingest
 from .docs import is_pdf, load_doc
 from .market import ET
 from .publish import db_client, publish
+from .resolve import ResolveError, resolve, start_from_audio
 from .run import run
 
 TABLE = "callmoves_submissions"
@@ -88,7 +91,10 @@ def download(url: str, dst: Path, max_mb: int) -> Path:
 
 
 def process(sub: dict, root: Path) -> str:
-    """Builds the call folder for 1 submission, runs the pipeline, publishes it and returns the call id."""
+    """Fills the submission's blank links and call start (`resolve`), builds the call folder, runs the pipeline,
+    publishes it and returns the call id. A call start that only the audio gives is read off the Quartr file's
+    upload time and the recording's length, measured with ffprobe."""
+    sub = resolve(sub)
     call_id = f"{sub['ticker']}_{sub['quarter']}"
     folder = call_id.lower().replace("-", "_")   # the committed calls' folder style, e.g. wfc_q3_2026
     raw, out = root / "raw" / folder, root / "data" / folder
@@ -99,6 +105,14 @@ def process(sub: dict, root: Path) -> str:
                          "so every claim would look new")
     prior = download(sub["prior_url"], raw / "prior.html", MAX_DOC_MB) if sub.get("prior_url") else None
     audio = download(sub["audio_url"], raw / "call.audio", MAX_AUDIO_MB)
+    if not sub.get("call_start"):
+        secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                     str(audio)], capture_output=True, text=True, check=True).stdout)
+        start = start_from_audio(sub["audio_url"], secs, date.fromisoformat(sub["event_day"]))
+        if not start:
+            raise ResolveError(f"Could not find the call start for {sub['ticker']} {sub['quarter']}: the release "
+                               "states no call time. Enter it under More details")
+        sub["call_start"] = start.isoformat()
     args = ["--ticker", sub["ticker"], "--quarter", sub["quarter"], "--etf", sub["etf"],
             "--call-start", datetime.fromisoformat(sub["call_start"]).astimezone(ET).isoformat(), "--audio", str(audio),
             "--release", str(release), "--upload", "--out", str(out)]
@@ -138,9 +152,11 @@ def main() -> int:
         call_id = process(sub, root)
     except Exception as e:  # noqa: BLE001 - any failure is recorded on the row, the submitter sees it on /submit
         print(f"failed: {e}", file=sys.stderr)
+        # a resolver message is written for the submitter, any other error keeps its type for the owner
+        msg = str(e) if isinstance(e, ResolveError) else f"{type(e).__name__}: {e}"
         try:
             db.table(TABLE).update({"finished_at": datetime.now(UTC).isoformat(), "status": "failed",
-                                    "error": f"{type(e).__name__}: {e}"[:300]}).eq("id", sub["id"]).execute()
+                                    "error": msg[:300]}).eq("id", sub["id"]).execute()
         except Exception as e2:  # noqa: BLE001 - the stale-row sweep in callmoves_claim_submission retires the row
             print(f"could not record the failure: {type(e2).__name__}: {e2}"[:300], file=sys.stderr)
         return 1

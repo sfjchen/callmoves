@@ -4,6 +4,7 @@ Dated design decisions, newest first. Each says what changed and why, so an agen
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-10 | /submit needs only a ticker and quarter: the worker finds the audio on stockanalysis.com, the releases on EDGAR and the start in the release, else from the Quartr upload time | Visitors do not know where call audio lives, and 62 library calls came from these 2 sources |
 | 2026-12-04 | A statement spoken after its price event began is graded at most medium (15 moments moved from high) | Prices may have shaped what was said |
 | 2026-12-04 | Numbers match only within a unit: percent, basis points, magnitudes | "18 basis points" matched an "18%" sentence and read as old news |
 | 2026-12-04 | The next-open reaction's adjusted move is stock minus benchmark over the same 2 prices | The compounded per-minute version did not equal the 2 numbers shown beside it |
