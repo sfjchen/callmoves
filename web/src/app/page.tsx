@@ -45,7 +45,7 @@ function Sparkline({ pts }: { pts: number[] }) {
  */
 function CallCard({ c }: { c: CallSummary }) {
   const end = c.spark[c.spark.length - 1] ?? 0, top = c.top_moment;
-  // a call held while its market is closed has no in-call bars, so its moments carry the move to the next open
+  // a call with no trades recorded during it has no in-call bars, so its moments carry the move into the next session
   const closed = c.spark.length === 0;
   const date = new Date(c.call_start).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZ });
   return (
@@ -59,7 +59,7 @@ function CallCard({ c }: { c: CallSummary }) {
           {c.company && <div className="text-xs text-muted truncate">{c.company}</div>}
         </div>
         <div className="text-right">
-          {closed ? <div className="text-[11px] text-muted">market closed<br />during the call</div> : <>
+          {closed ? <div className="text-[11px] text-muted">no in-call trades<br />recorded</div> : <>
             <div className="flex items-center gap-1.5 justify-end">
               <Sparkline pts={c.spark} />
               <span className={`text-sm font-semibold tabular ${DIR_TEXT[dir(end)]}`}>{pct(end)}</span>
@@ -75,7 +75,7 @@ function CallCard({ c }: { c: CallSummary }) {
             {top.speaker && <span className="truncate">{shortSpeaker(top.speaker, top.name)}</span>}
             <span className={`ml-auto shrink-0 text-sm font-semibold ${DIR_TEXT[dir(top.adj_ret_5m)]}`}>
               {pct(top.adj_ret_5m)}</span>
-            <span className="shrink-0">{closed ? "at next open" : "in 5 min"}</span>
+            <span className="shrink-0">{closed ? "by next session" : "in 5 min"}</span>
           </div>
           <p className="mt-0.5 text-sm leading-snug line-clamp-2">&ldquo;{top.quote}&rdquo;</p>
         </div>

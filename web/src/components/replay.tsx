@@ -180,7 +180,11 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
       flagged: b.flagged,
     }));
   }, [data.bars, start, offset, endMs]);
-  const cursorPoint = useMemo(() => nearest(points, cursorMs), [points, cursorMs]);
+  // a bar is stamped with its minute's start and closes 1 minute later, so readouts use the last bar closed by then,
+  // which keeps the cursor value the same before and after a guess reveals the rest of the call
+  const closedAt = useMemo(() => (t: number) => points.findLast((p) => p.t + 60_000 <= t) ?? points[0] ?? null,
+    [points]);
+  const cursorPoint = useMemo(() => closedAt(cursorMs), [closedAt, cursorMs]);
   const active = useMemo(() => activeSegment(data.segments, cursorMs), [data.segments, cursorMs]);
   const byTime = useMemo(() => [...data.moments].sort((a, b) => a.t0_ms - b.t0_ms), [data.moments]);
   // filtering waits for typing to pause, and 1 letter matches nearly every turn, so search starts at 2
@@ -196,14 +200,14 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   // The adjusted return of each stretch of the chart, so a reader sees where the day's move happened before reading
   // any single moment: from the first bar to the call start, the prepared remarks, the Q&A and the bars after it.
   const stretches = useMemo(() => {
-    const at = (t: number) => points.findLast((p) => p.t <= t) ?? points[0];
+    const at = (t: number) => closedAt(t) ?? points[0];
     const cuts: [string, number, number][] = [
       ["Before the call", points[0]?.t ?? 0, offset], ["Prepared remarks", offset, qaMs ?? endMs],
-      ["Q&A", qaMs ?? endMs, endMs], ["After", endMs, points[points.length - 1]?.t ?? 0],
+      ["Q&A", qaMs ?? endMs, endMs], ["After", endMs, (points[points.length - 1]?.t ?? 0) + 60_000],
     ];
     return cuts.filter(([, a, b]) => points.length > 1 && at(b).t > at(a).t)
       .map(([name, a, b]) => ({ name, ret: (1 + at(b).cum / 100) / (1 + at(a).cum / 100) - 1 }));
-  }, [points, offset, qaMs, endMs]);
+  }, [points, closedAt, offset, qaMs, endMs]);
 
   // Moves the cursor to a moment, keeps it in the URL as ?m=<rank> without a reload so the link can be shared, and
   // on phones where the panels stack scrolls to the transcript.
@@ -688,7 +692,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                   onSelect={() => select(m)}
                   cite={`${data.call.ticker} ${data.call.quarter}, ${new Date(data.call.call_start)
                     .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: TZ })}, ` +
-                    momentLine(data, m)}
+                    momentLine(data, m, Infinity)}
                 />
               ))}
             </ol>

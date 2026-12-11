@@ -33,10 +33,10 @@ export function clip(s: string, n: number): string {
 }
 
 /**
- * Summarizes a moment in 1 line: its time, the move vs the benchmark and the start of the quote.
+ * Summarizes a moment in 1 line: its time, the move vs the benchmark and the quote, cut to max characters.
  */
-export function momentLine(call: CallOutput, m: Moment): string {
+export function momentLine(call: CallOutput, m: Moment, max = 140): string {
   const when = call.open_reaction ? "at the next open" : "in 5 min";
   return `${clock(m.ts)} ET: ${pct(m.adj_ret_5m)} vs ${benchName(call)} ${when} after ` +
-    `${shortSpeaker(m.speaker, m.name)} said "${clip(m.quote, 140)}"`;
+    `${shortSpeaker(m.speaker, m.name)} said "${clip(m.quote, max)}"`;
 }

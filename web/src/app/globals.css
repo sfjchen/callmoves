@@ -140,7 +140,7 @@ kbd {
   .hero-ring { animation: hero-ring 9s ease-out infinite; transform-box: fill-box; transform-origin: center; }
   .hero-quote { animation: hero-quote 9s ease-out infinite; }
 
-  .hero-demo:hover *, .hero-demo:focus-within *, .hero-demo:has(.hero-pause:checked) * {
+  .hero-demo:has(.hero-pause:checked) * {
     animation-play-state: paused;
   }
 }

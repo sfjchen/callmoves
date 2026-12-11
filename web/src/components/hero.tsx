@@ -1,8 +1,8 @@
 // Landing hero above the library (server component, no client JS): the value prop in 1 line, a looping mini replay
 // of the Wells Fargo Q3 2026 top moment drawn with CSS animation only (the line draws in, the abnormal minute
 // pulses, the quote spoken before it slides in), 3 stat chips and the ways in (replay, guess, how it works, and the
-// study, about 5 minutes per /study). The animation runs only when the reader allows motion, pauses on hover or
-// focus, and stops with the "Pause" checkbox (WCAG 2.2.2).
+// study, about 5 minutes per /study). The animation runs only when the reader allows motion and stops with
+// the "Pause" checkbox (WCAG 2.2.2).
 import Link from "next/link";
 import { COST, DEMO } from "@/lib/demo";
 import { dir, DIR_TEXT, PAL, pct } from "@/lib/format";
