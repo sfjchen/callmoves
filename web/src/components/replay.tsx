@@ -17,7 +17,7 @@ import Comps from "@/components/comps";
 import { usePageKeys } from "@/lib/hotkeys";
 import { ak } from "@/lib/keymap";
 import { getStored, setStored, useStored } from "@/lib/local";
-import { benchName, clip } from "@/lib/share";
+import { benchName, clip, momentLine } from "@/lib/share";
 
 const MAX_TICKS = 40;  // more search matches than this would fill the chart with ticks, so it shows none
 const BEFORE_MS = 45 * 60_000; // chart window: 45 min before the call ...
@@ -57,17 +57,29 @@ function motion(): ScrollBehavior {
 }
 
 /**
- * Copies the link to moment `rank` without the study parameters, or shows it in a prompt where the clipboard is
- * blocked. Resolves true when it reached the clipboard.
+ * Returns the link to moment `rank` without the study parameters.
  */
-function copyLink(rank: number): Promise<boolean> {
-  const url = `${window.location.origin}${window.location.pathname}?m=${rank}`;
+function momentUrl(rank: number): string {
+  return `${window.location.origin}${window.location.pathname}?m=${rank}`;
+}
+
+/**
+ * Copies text, or shows it in a prompt where the clipboard is blocked. Resolves true when it reached the clipboard.
+ */
+function copyText(text: string): Promise<boolean> {
   // navigator.clipboard is undefined outside a secure context, such as plain http on a LAN address
-  return (navigator.clipboard?.writeText(url) ?? Promise.reject(new Error("no clipboard")))
+  return (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard")))
     .then(() => true, () => {
-      try { window.prompt("Copy this link", url); } catch { /* embedded browsers without prompt() */ }
+      try { window.prompt("Copy this", text); } catch { /* embedded browsers without prompt() */ }
       return false;
     });
+}
+
+/**
+ * Copies the link to moment `rank`.
+ */
+function copyLink(rank: number): Promise<boolean> {
+  return copyText(momentUrl(rank));
 }
 
 /**
@@ -122,15 +134,19 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
     if (a && Math.abs(a.currentTime * 1000 - ms) > 500) a.currentTime = ms / 1000;
   }
 
-  const points: Point[] = useMemo(
-    () =>
-      data.bars
-        .map((b) => ({
-          t: new Date(b.ts).getTime() - start, cum: b.cum_adj_ret * 100, vol_mult: b.vol_mult, flagged: b.flagged,
-        }))
-        .filter((p) => p.t >= offset - BEFORE_MS && p.t <= endMs + AFTER_MS),
-    [data.bars, start, offset, endMs],
-  );
+  // the bars' cumulative return starts at the first bar of the day, so the chart rebases it to 0 at its first
+  // visible minute: the cursor and axis then read as the move since the chart's left edge, as the title says
+  const points: Point[] = useMemo(() => {
+    const vis = data.bars.filter((b) => {
+      const t = new Date(b.ts).getTime() - start;
+      return t >= offset - BEFORE_MS && t <= endMs + AFTER_MS;
+    });
+    const base = 1 + (vis[0]?.cum_adj_ret ?? 0);
+    return vis.map((b) => ({
+      t: new Date(b.ts).getTime() - start, cum: ((1 + b.cum_adj_ret) / base - 1) * 100, vol_mult: b.vol_mult,
+      flagged: b.flagged,
+    }));
+  }, [data.bars, start, offset, endMs]);
   const cursorPoint = useMemo(() => nearest(points, cursorMs), [points, cursorMs]);
   const active = useMemo(() => activeSegment(data.segments, cursorMs), [data.segments, cursorMs]);
   const byTime = useMemo(() => [...data.moments].sort((a, b) => a.t0_ms - b.t0_ms), [data.moments]);
@@ -621,6 +637,9 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                 <MomentCard
                   key={m.rank} m={m} atOpen={!!data.open_reaction} active={active?.seg_id === m.seg_id}
                   onSelect={() => select(m)}
+                  cite={`${data.call.ticker} ${data.call.quarter}, ${new Date(data.call.call_start)
+                    .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: TZ })}, ` +
+                    momentLine(data, m)}
                 />
               ))}
             </ol>
@@ -702,11 +721,11 @@ function money(e: Estimate, x: number): string {
  * Renders 1 ranked moment: rank, time, quote and adjusted return, with the evidence and a Copy link button shown only
  * while it is active. Low-confidence moments have a dashed border.
  */
-function MomentCard({ m, atOpen, active, onSelect }: {
-  m: Moment; atOpen: boolean; active: boolean; onSelect: () => void;
+function MomentCard({ m, atOpen, active, onSelect, cite }: {
+  m: Moment; atOpen: boolean; active: boolean; onSelect: () => void; cite: string;
 }) {
   const d = dir(m.adj_ret_5m);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"" | "link" | "quote">("");
   return (
     <li className="relative">
       <button onClick={onSelect} className={`w-full text-left rounded-md border p-2.5 hover:bg-white ${active ?
@@ -751,10 +770,16 @@ function MomentCard({ m, atOpen, active, onSelect }: {
         )}
       </button>
       {active && (
-        <button onClick={() => void copyLink(m.rank).then(setCopied)} onBlur={() => setCopied(false)}
-          aria-keyshortcuts={ak("copy")}
-          className="absolute bottom-2.5 right-2.5 text-xs text-accent hover:underline underline-offset-2">
-          {copied ? "Copied" : "Copy link"}</button>
+        <div className="absolute bottom-2.5 right-2.5 flex gap-3 text-xs">
+          <button onClick={() => void copyText(`${cite} (${momentUrl(m.rank)})`).then((ok) => setCopied(ok ? "quote" : ""))}
+            onBlur={() => setCopied("")} title="Copies a citable line for a note: time, move, speaker, quote and link"
+            className="text-accent hover:underline underline-offset-2">
+            {copied === "quote" ? "Copied" : "Copy citation"}</button>
+          <button onClick={() => void copyLink(m.rank).then((ok) => setCopied(ok ? "link" : ""))}
+            onBlur={() => setCopied("")} aria-keyshortcuts={ak("copy")}
+            className="text-accent hover:underline underline-offset-2">
+            {copied === "link" ? "Copied" : "Copy link"}</button>
+        </div>
       )}
     </li>
   );
