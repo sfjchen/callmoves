@@ -823,8 +823,9 @@ export default function Replay({ data: initial, initialRank, guess }: {
           <li>Abnormal = 1-minute return vs {benchLabel} far outside its trailing 20 minutes, or 3x volume with a
             0.2% move.{data.context?.benchmark !== "etf" && data.context?.r2 != null &&
               ` Betas fitted on the 3 sessions before the call, R² ${data.context.r2.toFixed(2)}.`}</li>
-          <li>Score = novelty × kind × |5-min adjusted return| × volume multiple × closeness to the minute. An EPS or
-            revenue figure over 1% off consensus counts as new.</li>
+          <li>Score = novelty × kind × tone fit × |5-min adjusted return| × volume multiple × closeness to the minute.
+            Tone fit is 1 when the claim&apos;s tone matches the move, 0.6 neutral, 0.25 against. An EPS or revenue
+            figure over 1% off consensus counts as new.</li>
           <li>Each card counts the call&apos;s other 5-min windows (regular session, no opening auction) that moved
             as much. Moments are picked for big moves, so a low count is expected: it says how unusual, not why.</li>
           <li>&ldquo;Move began earlier&rdquo; means the price may have shaped the statement. Associations, not
