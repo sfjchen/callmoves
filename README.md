@@ -11,7 +11,7 @@ Price first, transcript second: summarizing the call would surface what sounds i
 3. Keep the turns spoken in the 5 minutes before a flagged minute.
 4. Extract claims (metric, value, period, kind, verbatim quote) with Claude, or rules without a key. A quote that is not in the transcript is dropped.
 5. Judge novelty against the release and the prior quarter's materials. A claim already there cannot explain a move, unless it is an EPS or revenue figure more than 1% off analyst consensus. Only a consensus frozen at the report (`at_report`) or dated before the call (`before_call`) counts, an `after_call` one is shown but never scores.
-6. Score = novelty x kind x |adjusted return over the statement's minute and the 4 after it| x volume multiple x closeness to the flagged minute. The top 5 become moments graded high, medium or low. The wording is "associated with", never "caused".
+6. Score = novelty x kind x tone fit (1 when the claim's tone matches the move's sign, 0.6 neutral, 0.25 against) x |adjusted return over the statement's minute and the 4 after it| x volume multiple x closeness to the flagged minute. The top 5 become moments graded high, medium or low. The wording is "associated with", never "caused".
 
 `callmoves.ingest` builds the call folder from audio (faster-whisper large-v3 and pyannote on a Modal GPU, `pipeline/callmoves/gpu.py`, or medium on the CPU when Modal is unset, or fails on a GitHub runner), the release and prior documents (PDF or HTML) and bars. `run --publish` or `callmoves.publish` upserts the result into the Supabase table `callmoves_calls` (`db/schema.sql`). The GitHub Actions workflow `worker.yml` processes submissions from the queue, up to 4 in parallel per run. Calls I add myself skip the queue: `CALLMOVES_LLM=cli python -m callmoves.worker --batch calls.json` runs the same steps locally and sends the Claude steps through the logged-in Claude Code CLI (`claude -p --json-schema`) instead of the API key. Player audio lives in the public Hugging Face dataset `jchen04/callmoves-audio` (the first 45 calls moved there byte for byte from Supabase Storage on 2026-11-17). Without Supabase keys the web app reads `web/data/*.json`.
 
@@ -89,12 +89,12 @@ No benchmark changes the answer, so the ETF stays: it is the one a reader can ch
 
 ### Attribution labels
 
-`pipeline/labels/PROTOCOL.md` defines the unit (123 flagged price events in 41 calls, frozen in `flags.json`) and 3 raters who never see CallMoves' moments or scores: `opus-blind` (Claude Opus, price table and 5 min of transcript), `agent-protocol` (Claude Sonnet agents following the protocol on richer packets, `labels packets`, answers in `agent_protocol.json`) and me on `/label`. Current report (`labels report`, log `callmoves-labels-report-43d6428-20261210-1706.log`):
+`pipeline/labels/PROTOCOL.md` defines the unit (123 flagged price events in 41 calls, frozen in `flags.json`) and 3 raters who never see CallMoves' moments or scores: `opus-blind` (Claude Opus, price table and 5 min of transcript), `agent-protocol` (Claude Sonnet agents following the protocol on richer packets, `labels packets`, answers in `agent_protocol.json`) and me on `/label`. Current report (`labels report`, log `callmoves-labels-report-2a7e15d-20261210-2006.log`):
 
 | Tier | Labeled flags | Precision at 3 | Precision at 5 | Last sentence before the flagged minute, at 5 | Random sentence in the 5 min, at 5 |
 | --- | --- | --- | --- | --- | --- |
 | gold (squawk headline quotes a sentence within 2 min) | 2 | 0/2 | 0/2 | 0/2 | |
-| silver (both model raters agree) | 55 | 0.59 (26/44) | 0.56 (29/52) | 0.73 (38/52) | 0.35 |
+| silver (both model raters agree) | 55 | 0.64 (28/44) | 0.60 (31/52) | 0.73 (38/52) | 0.35 |
 | human | 0 so far | | | | |
 
 Cohen's kappa between the 2 model raters is 0.41 on all 123 flags. Both raters are Claude models, and silver is the 45% of flags where they agree, so these precisions say the shipped ranking agrees with 2 model readings, not that it is right. The ranking beats a random sentence from the 5 minutes before the flagged minute (0.35) but loses to the plain rule "the last sentence before the flagged minute" (0.73). The model raters favor the sentence nearest the move, so on these labels recency alone does better, and what the novelty and kind weights add is untested.
@@ -109,17 +109,17 @@ The time-to-insight study (`/study`, 2 timed trials, replay with and without mom
 
 ## Cost and speed
 
-Ingest and run write `stats.json` per call: GPU model and seconds (priced at Modal's list rate plus the container's memory and CPU), Claude tokens (priced at Sonnet 5.5 list rates) and wall time. Over the 73 of 91 calls with both GPU and Claude cost recorded (`eval data/*/ --stats`, log `callmoves-stats-43d6428-20261210-1711.log`):
+Ingest and run write `stats.json` per call: GPU model and seconds (priced at Modal's list rate plus the container's memory and CPU), Claude tokens (priced at Sonnet 5.5 list rates) and wall time. Over the 73 of 91 calls with both GPU and Claude cost recorded (`eval data/*/ --stats`, log `callmoves-stats-2a7e15d-20261210-2006.log`):
 
 | Per call | Median | Range |
 | --- | --- | --- |
 | Audio | 60.6 min | 37.4 to 87.9 |
-| Processing (transcription, diarization, bars, claims) | 7.3 min | 3.8 to 100.6 |
+| Processing (transcription, diarization, bars, claims) | 7.5 min | 3.8 to 100.8 |
 | GPU (49 on an A10, 3 A10G, 20 L4, 1 T4) | $0.13 | $0.06 to $0.20 |
-| Claude | $0.13 | $0.05 to $2.42 |
-| Total | $0.27 | $0.12 to $2.59 |
+| Claude | $0.31 | $0.06 to $2.72 |
+| Total | $0.45 | $0.12 to $2.89 |
 
-The spec's target was a 60-minute call in under 15 minutes for under $2. The 73 calls cost $35.43 together at list prices. Calls I added through the Claude Code CLI were not billed, and their Claude figure is the list-price equivalent of the tokens, which the CLI's own context inflates. A whole worker job, with the runner's setup, the downloads and the audio upload, took 10.2 min at the median (6.6 to 13.0, log `callmoves-worker-jobs-3564117-20261110-1837.log`). The call page shows its own line under "How it's scored".
+The spec's target was a 60-minute call in under 15 minutes for under $2. The 73 calls cost $44.46 together at list prices, $9.03 of it the 2026-12-10 tone pass run through the CLI. Calls I added through the Claude Code CLI were not billed, and their Claude figure is the list-price equivalent of the tokens, which the CLI's own context inflates. A whole worker job, with the runner's setup, the downloads and the audio upload, took 10.2 min at the median (6.6 to 13.0, log `callmoves-worker-jobs-3564117-20261110-1837.log`). The call page shows its own line under "How it's scored".
 
 ## Limits
 
