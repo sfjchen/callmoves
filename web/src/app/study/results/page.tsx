@@ -12,7 +12,7 @@ export default async function StudyResults() {
   const { participants, byCond } = await studyStats();
   const share = (n: number, d: number) => `${Math.round((n / d) * 100)}%`;
   return (
-    <div className="max-w-3xl text-sm">
+    <div className="mx-auto max-w-3xl text-sm">
       <h1 className="text-xl font-semibold mb-1">Study results</h1>
       <p className="text-muted mb-3 tabular">{participants} participants</p>
       {byCond.length === 0 ? <p className="text-muted">No trials yet.</p> : (

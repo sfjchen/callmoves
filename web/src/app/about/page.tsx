@@ -6,11 +6,11 @@ import Link from "next/link";
 export const metadata: Metadata = { title: "How to read CallMoves | CallMoves" };
 
 const STEPS = [
-  "Price first: find the minutes where the stock moved far more than its sector ETF (abnormal minutes).",
+  "Find the minutes where the stock moved far more than its sector ETF.",
   "Take the 5 minutes of transcript before each one.",
-  "Extract the claims made there, each with a verbatim quote. A quote that is not in the transcript is dropped.",
-  "Check each claim's novelty against the earnings release: new, or already in it.",
-  "Score the claims and keep the top 5 moments, graded high, medium or low confidence.",
+  "Extract claims, each with a verbatim quote (no match in the transcript, dropped).",
+  "Check each claim against the earnings release: new, or already in it.",
+  "Keep the top 5 moments, graded high, medium or low confidence.",
 ];
 
 const TERMS: [string, string][] = [
@@ -46,39 +46,37 @@ const DIFFS: [string, string[]][] = [
 ];
 
 /**
- * Renders the about page: what CallMoves does, how a call is processed, the glossary and the limits of the claims.
+ * Renders the about page: a short intro, how CallMoves differs, the 5 processing steps, the limits of the claims, and
+ * the glossary collapsed at the bottom.
  */
 export default function About() {
   return (
-    <div className="max-w-2xl text-sm leading-relaxed">
-      <h1 className="text-2xl leading-tight mb-2">How to read CallMoves</h1>
-      <p className="mb-1">
-        CallMoves replays an hour-long earnings call on the stock&apos;s 1-minute prices.
-      </p>
-      <p className="mb-5">
-        It shows when the stock moved, and what was being said just before.{" "}
+    <div className="mx-auto max-w-4xl text-[15px] leading-relaxed">
+      <h1 className="mb-2 text-2xl leading-tight">How to read CallMoves</h1>
+      <p className="mb-6">
+        CallMoves replays an earnings call on the stock&apos;s 1-minute prices and shows what was said just before
+        each abnormal move.{" "}
         <Link href="/" className="text-accent underline underline-offset-2">Open the library</Link> or{" "}
         <a href="/guess" className="text-accent underline underline-offset-2">guess a move</a>.
       </p>
 
-      <h2 id="differs" className="text-base mb-1 scroll-mt-4">How CallMoves differs</h2>
-      <p className="mb-2">
-        Transcript services (Bloomberg, FactSet, Seeking Alpha, Quartr) and AI summarizers give the words, and rank
-        what sounds important. Charting gives the price. CallMoves ranks what was being said when the stock moved.</p>
-      <div className="mb-5 overflow-x-auto" tabIndex={0} role="region" aria-label="How CallMoves differs, table">
-        <table className="w-full min-w-[34rem] text-xs border-collapse">
+      <h2 id="differs" className="mb-2 scroll-mt-4 text-lg">How CallMoves differs</h2>
+      <p className="mb-3">
+        Other tools give the words or the price. CallMoves ranks what was being said when the stock moved.</p>
+      <div className="mb-8 overflow-x-auto" tabIndex={0} role="region" aria-label="How CallMoves differs, table">
+        <table className="w-full min-w-[34rem] text-sm border-collapse">
           <thead>
             <tr className="border-b border-line text-left">
-              <th scope="col" className="py-1 pr-2 font-semibold">Feature</th>
-              {TOOLS.map((t) => <th key={t} scope="col" className={`py-1 px-2 font-semibold ${t === "CallMoves" ?
+              <th scope="col" className="py-2 pr-3 font-semibold">Feature</th>
+              {TOOLS.map((t) => <th key={t} scope="col" className={`py-2 px-3 font-semibold ${t === "CallMoves" ?
                 "bg-mark-bg text-ink" : ""}`}>{t}</th>)}
             </tr>
           </thead>
           <tbody>
             {DIFFS.map(([f, cells]) => (
               <tr key={f} className="border-b border-rule">
-                <th scope="row" className="py-1 pr-2 text-left font-normal">{f}</th>
-                {cells.map((c, i) => <td key={i} className={`py-1 px-2 ${i === 3 ? "bg-mark-bg font-semibold text-up" :
+                <th scope="row" className="py-2 pr-3 text-left font-normal">{f}</th>
+                {cells.map((c, i) => <td key={i} className={`py-2 px-3 ${i === 3 ? "bg-mark-bg font-semibold text-up" :
                   c === "No" ? "text-muted" : ""}`}>{c}</td>)}
               </tr>
             ))}
@@ -86,26 +84,28 @@ export default function About() {
         </table>
       </div>
 
-      <h2 className="text-base mb-1">How a call is processed</h2>
-      <ol className="list-decimal pl-5 mb-5 space-y-0.5">
+      <h2 className="mb-2 text-lg">How a call is processed</h2>
+      <ol className="mb-8 list-decimal space-y-1 pl-5">
         {STEPS.map((s) => <li key={s}>{s}</li>)}
       </ol>
 
-      <h2 className="text-base mb-1">Glossary</h2>
-      <dl className="mb-5 space-y-1">
-        {TERMS.map(([t, d]) => (
-          <div key={t}><dt className="inline font-semibold">{t}.</dt> <dd className="inline">{d}</dd></div>
-        ))}
-      </dl>
-
-      <h2 className="text-base mb-1">What it does not claim</h2>
-      <ul className="list-disc pl-5 space-y-0.5">
+      <h2 className="mb-2 text-lg">What it does not claim</h2>
+      <ul className="mb-8 list-disc space-y-1 pl-5">
         <li>A moment is &ldquo;associated with&rdquo; a statement, never caused by it.</li>
-        <li>Prices move more during the call: of 459 calls that pass the price checks, 432 enter the in-call
-          test, lift 0.24 (95% interval 0.16 to 0.31).</li>
-        <li>No statement-level timing signal: on 14 pre-registered held-out calls the interval includes 0.</li>
-        <li>Nothing here predicts a move before it happens.</li>
+        <li>Prices move more in the call than while waiting for it (lift 0.24, 95% interval 0.16 to 0.31,
+          432 calls).</li>
+        <li>No statement-level timing signal (14 pre-registered held-out calls, interval includes 0), and
+          nothing predicts a move before it happens.</li>
       </ul>
+
+      <details className="card px-4 py-3">
+        <summary className="cursor-pointer font-semibold">Glossary</summary>
+        <dl className="mt-3 space-y-1.5">
+          {TERMS.map(([t, d]) => (
+            <div key={t}><dt className="inline font-semibold">{t}.</dt> <dd className="inline">{d}</dd></div>
+          ))}
+        </dl>
+      </details>
     </div>
   );
 }

@@ -383,7 +383,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   }
 
   return (
-    <div className="max-w-7xl">
+    <div className="mx-auto max-w-7xl">
       <div
         className={
           "lg:hidden sticky top-0 z-10 -mx-4 sm:-mx-6 -mt-5 mb-3 px-4 sm:px-6 py-1.5 bg-page/95 " +
@@ -434,56 +434,78 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
       </div>
 
       {guess && (
-        <section className="card mt-2 mb-3 px-3 py-2.5 border-brand" aria-label="Guess the move">
+        <section className="card mt-3 mb-4 max-w-3xl border-l-4 border-l-brand px-4 py-4 sm:px-6 sm:py-5"
+          aria-label="Guess the move">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted tabular">
+            Guess the move · {data.call.ticker} · {clock(new Date(start + guess.ms))} ET ·{" "}
+            {shortSpeaker(guess.speaker, guess.name)}
+          </p>
+          <blockquote className="mt-2 border-l-2 border-line pl-3 text-base italic leading-snug text-ink">
+            &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;
+          </blockquote>
           {!result ? (
             <>
-              <p className="text-[15px] leading-snug">
-                <span className="font-semibold">Guess the move.</span> At {clock(new Date(start + guess.ms))} ET{" "}
-                {shortSpeaker(guess.speaker, guess.name)} said
-                &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;. Over the next 5
-                minutes, did {data.call.ticker} beat or trail {guess.bench}?
+              <p className="mt-3 text-xl font-semibold leading-snug">
+                Over the next 5 minutes, did {data.call.ticker} beat or trail {guess.bench}?
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                {([[true, "▲ Beat"], [false, "▼ Trail"]] as const).map(([up, label]) => (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
+                {([[true, "▲ Beat", "bg-up hover:bg-up/90"], [false, "▼ Trail", "bg-down hover:bg-down/90"]] as
+                  const).map(([up, label, cls]) => (
                   <button key={label} onClick={() => answer(up)} disabled={guessState === "busy"}
-                    className="tap rounded-full bg-ink px-3 py-0.5 text-white hover:bg-ink/85 disabled:opacity-50">
+                    className={`tap rounded-md px-4 py-3 text-lg font-semibold text-white disabled:opacity-50 ${cls}`}>
                     {label}</button>
                 ))}
-                <span className="text-xs text-muted">{guessState === "error" ?
-                  "Could not load the answer, try again." : "The chart and transcript stop here."}</span>
               </div>
+              <p className="mt-2 text-xs text-muted" aria-live="polite">
+                {guessState === "error" ? "Could not load the answer, try again." :
+                  "The chart and transcript stop here."}</p>
             </>
           ) : (
-            <p className="text-[15px] leading-snug">
-              <span className="font-semibold">{result.right ? "Right." : "Wrong."}</span> {data.call.ticker}{" "}
-              {lead.adj_ret_5m > 0 ? "beat" : "trailed"} {guess.bench} by{" "}
-              <span className={`font-semibold tabular ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
-                {GLYPH[dir(lead.adj_ret_5m)]} {(Math.abs(lead.adj_ret_5m) * 100).toFixed(2)}%</span> over the next
-              5 minutes.{" "}
-              {result.scored ? "" : "Guessed before, so not scored. "}Score {result.k} of {result.n}.{" "}
-              <a href="/guess" className="text-accent underline underline-offset-2">
-                Next call</a>
-            </p>
+            <div className="mt-3" aria-live="polite">
+              <p className={`text-xl font-semibold ${result.right ? "text-up" : "text-down"}`}>
+                {result.right ? "Right." : "Wrong."}{" "}
+                <span className="text-ink">
+                  {data.call.ticker} {lead.adj_ret_5m > 0 ? "beat" : "trailed"} {guess.bench} by{" "}
+                  <span className={`tabular ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
+                    {GLYPH[dir(lead.adj_ret_5m)]} {(Math.abs(lead.adj_ret_5m) * 100).toFixed(2)}%</span>{" "}
+                  over the next 5 minutes.
+                </span>
+              </p>
+              <p className="mt-1 text-sm text-muted tabular">
+                {result.scored ? "" : "Guessed before, so not scored. "}Score {result.k} of {result.n}.
+              </p>
+              <a href="/guess"
+                className={"tap mt-3 inline-flex rounded-md bg-brand px-4 py-2 font-semibold text-white " +
+                  "hover:bg-brand-dark"}>
+                Next guess →</a>
+            </div>
           )}
         </section>
       )}
 
       {!hide && (
-        <section className="card mt-2 mb-3 px-3 py-2.5" aria-label="Top moment">
+        <section className="card mt-3 mb-4 px-4 py-4 sm:px-6" aria-label="Top moment">
           {lead ? (
-            <p className="text-[15px] leading-snug">
-              <span className="font-semibold">Top moment {clock(lead.ts)} ET:</span>{" "}
-              <span className={`font-semibold tabular ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
-                {GLYPH[dir(lead.adj_ret_5m)]} {pct(lead.adj_ret_5m)}</span>{" "}
-              vs {benchLabel} in 5 min on {lead.vol_mult.toFixed(1)}x volume
-              {lead.spillover && <span className="text-muted"> ({SPILL_LABEL[lead.spillover]})</span>}, after{" "}
-              {shortSpeaker(lead.speaker, lead.name)} said &ldquo;{clip(lead.quote, 160)}&rdquo;
-            </p>
+            <>
+              <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 tabular">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted">Top moment</span>
+                <span className={`text-2xl font-semibold ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
+                  {GLYPH[dir(lead.adj_ret_5m)]} {pct(lead.adj_ret_5m)}</span>
+                <span className="text-lg font-semibold">{clock(lead.ts)} ET</span>
+                <span className="text-sm text-muted">
+                  vs {benchLabel} in 5 min on {lead.vol_mult.toFixed(1)}x volume
+                  {lead.spillover && ` (${SPILL_LABEL[lead.spillover]})`}</span>
+              </p>
+              <p className="mt-2 text-sm font-semibold">{shortSpeaker(lead.speaker, lead.name)}</p>
+              <blockquote className="mt-1 border-l-2 border-line pl-3 italic leading-snug">
+                &ldquo;{clip(lead.quote, 160)}&rdquo;
+              </blockquote>
+            </>
           ) : (
             <p className="text-sm text-muted">No minute cleared the abnormal-move threshold during the call.</p>
           )}
           {data.moments.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
               {data.moments.map((m) => (
                 <button key={m.rank} onClick={() => select(m)} aria-keyshortcuts={String(m.rank)}
                   className={`tap tabular rounded-full border px-2 py-0.5 hover:bg-white ${active?.seg_id === m.seg_id ?
@@ -641,9 +663,10 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
         </section>
       )}
 
+      <section className="card mb-4 px-3 py-2.5" aria-label="Audio">
       {data.call.audio_url && audioOk && (
         <audio
-          ref={audioRef} controls src={data.call.audio_url} className="w-full mb-1" onError={() => setAudioOk(false)}
+          ref={audioRef} controls src={data.call.audio_url} className="mb-1 w-full" onError={() => setAudioOk(false)}
           aria-keyshortcuts={ak("play")} onPlay={() => setResume(null)} onPause={(e) => savePos(e.currentTarget)}
           onEnded={() => setStored(posKey, "0")}
           onTimeUpdate={(e) => {
@@ -652,7 +675,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
           }}
         />
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
         {data.call.audio_url && audioOk === null && <span>Loading the audio.</span>}
         {noAudio && <span>Audio is unavailable, click the chart or transcript to move the cursor.</span>}
         {resume !== null && audioOk && (
@@ -676,6 +699,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
         )}
         <span role="status" className="ml-auto text-ink">{note}</span>
       </div>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {!hide && <section className="lg:col-span-2 card p-3">

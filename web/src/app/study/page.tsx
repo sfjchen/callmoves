@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Time to insight study | CallMoves" }
 export default async function Study() {
   const ids = await studyCalls();
   return (
-    <div className="max-w-xl text-sm">
+    <div className="mx-auto max-w-xl text-sm">
       <h1 className="text-xl font-semibold mb-1">Time to insight study</h1>
       <p className="text-muted mb-4">
         Each trial opens an earnings call replay. Find when the stock&apos;s biggest 5-minute move during the call began
