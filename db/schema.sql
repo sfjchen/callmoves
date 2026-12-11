@@ -26,9 +26,9 @@ create table if not exists public.callmoves_submissions (
   quarter text not null check (quarter ~ '^Q[1-4]-20[0-9]{2}$'),
   company text check (char_length(company) <= 80),
   etf text not null check (etf ~ '^[A-Z]{2,5}$'),
-  call_start timestamptz not null,
-  audio_url text not null check (audio_url ~ '^https://' and char_length(audio_url) <= 500),
-  release_url text not null check (release_url ~ '^https://' and char_length(release_url) <= 500),
+  call_start timestamptz,
+  audio_url text check (audio_url ~ '^https://' and char_length(audio_url) <= 500),
+  release_url text check (release_url ~ '^https://' and char_length(release_url) <= 500),
   prior_url text check (prior_url ~ '^https://' and char_length(prior_url) <= 500),
   ip_hash text not null,
   status text not null default 'queued' check (status in ('queued', 'running', 'done', 'failed')),
@@ -46,6 +46,11 @@ create unique index if not exists callmoves_submissions_pending on public.callmo
   where status in ('queued', 'running');
 
 alter table public.callmoves_submissions add column if not exists attempts int not null default 0;
+-- A ticker and quarter are enough: the worker finds a blank call start, audio or release (resolve.py).
+-- The https checks pass on null, so only the not-null constraints of the first schema go.
+alter table public.callmoves_submissions alter column call_start drop not null;
+alter table public.callmoves_submissions alter column audio_url drop not null;
+alter table public.callmoves_submissions alter column release_url drop not null;
 
 -- Claims the oldest queued submission for 1 worker run and counts the attempt. A run that died mid-job leaves a row
 -- running, so rows running for over 6 hours (the GitHub Actions job limit) go back to the queue, or are marked

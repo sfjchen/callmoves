@@ -66,11 +66,13 @@ export function invalid(s: Record<string, string>): ErrorCode | null {
   if (!/^[A-Z][A-Z.]{0,5}$/.test(s.ticker)) return "ticker";
   if (!/^Q[1-4]-20\d{2}$/.test(s.quarter)) return "quarter";
   if (!ETFS.includes(s.etf)) return "etf";
-  // an ISO string without an offset parses as local or UTC depending on its form, hours off for a US call
-  if (!/(Z|[+-]\d{2}:\d{2})$/.test(s.call_start) || Number.isNaN(Date.parse(s.call_start))) return "start";
-  if (Date.parse(s.call_start) > Date.now()) return "future";
-  if (!s.audio_url || !s.release_url || !https(s.audio_url) || !https(s.release_url) || !https(s.prior_url))
-    return "links";
+  // a blank call start, audio or release is found by the worker (pipeline/callmoves/resolve.py)
+  if (s.call_start) {
+    // an ISO string without an offset parses as local or UTC depending on its form, hours off for a US call
+    if (!/(Z|[+-]\d{2}:\d{2})$/.test(s.call_start) || Number.isNaN(Date.parse(s.call_start))) return "start";
+    if (Date.parse(s.call_start) > Date.now()) return "future";
+  }
+  if (!https(s.audio_url) || !https(s.release_url) || !https(s.prior_url)) return "links";
   return s.company.length > 80 ? "company" : null;
 }
 
@@ -108,7 +110,9 @@ export async function submitCall(raw: Record<string, unknown>, ip: string): Prom
   // both queue the same call
   const res = await sb(`${TABLE}?select=id`, SB_SERVICE, {
     method: "POST",
-    body: JSON.stringify({ ...s, company: s.company || null, prior_url: s.prior_url || null, ip_hash: ipHash }),
+    body: JSON.stringify({ ...s, company: s.company || null, call_start: s.call_start || null,
+      audio_url: s.audio_url || null, release_url: s.release_url || null, prior_url: s.prior_url || null,
+      ip_hash: ipHash }),
   }, "return=representation");
   if (res.status === 409) return { ok: false, code: "queued" };
   if (!res.ok) return { ok: false, code: "fail" };
