@@ -123,3 +123,68 @@ kbd {
   padding: 0 0.35rem;
   background: var(--color-surface);
 }
+
+/* Landing hero mini replay (components/hero.tsx), 1 loop of 9 s: the line draws to the abnormal minute, the minute
+   pulses and its 5-minute window shades, the quote slides in, the line finishes, then all fades for the next loop.
+   Without motion (reduced-motion readers) every part simply shows its final state. Hover, focus or the Pause
+   checkbox pauses it. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-a, .hero-b {
+    stroke-dasharray: 1;
+  }
+
+  .hero-a { animation: hero-a 9s ease-out infinite; }
+  .hero-b { animation: hero-b 9s ease-out infinite; }
+  .hero-win { animation: hero-win 9s ease-out infinite; }
+  .hero-dot { animation: hero-dot 9s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  .hero-ring { animation: hero-ring 9s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  .hero-quote { animation: hero-quote 9s ease-out infinite; }
+
+  .hero-demo:hover *, .hero-demo:focus-within *, .hero-demo:has(.hero-pause:checked) * {
+    animation-play-state: paused;
+  }
+}
+
+.hero-ring { opacity: 0; }
+
+@keyframes hero-a {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  28% { stroke-dashoffset: 0; }
+  92% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes hero-b {
+  0%, 46% { stroke-dashoffset: 1; opacity: 1; }
+  70% { stroke-dashoffset: 0; }
+  92% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes hero-win {
+  0%, 30% { opacity: 0; }
+  38%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes hero-dot {
+  0%, 27% { opacity: 0; transform: scale(0.3); }
+  31% { opacity: 1; transform: scale(1.25); }
+  35%, 92% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+@keyframes hero-ring {
+  0%, 28% { opacity: 0; transform: scale(1); }
+  29% { opacity: 0.9; transform: scale(1); }
+  40% { opacity: 0; transform: scale(2.8); }
+  41% { opacity: 0.9; transform: scale(1); }
+  52% { opacity: 0; transform: scale(2.8); }
+  100% { opacity: 0; }
+}
+
+@keyframes hero-quote {
+  0%, 36% { opacity: 0; transform: translateY(8px); }
+  44%, 92% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(0); }
+}

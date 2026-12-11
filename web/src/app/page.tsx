@@ -1,8 +1,10 @@
-// Library page: every processed call grouped by sector, as compact cards with the call's move against its sector
-// ETF, the top moment and the call's themes. Filter by ticker, company, quarter or sector, or by 1 theme with the chips
-// under the header, and sort by date or move size. j / k select a card, Enter opens it, / filters (LibraryKeys).
+// Library page: the landing hero (components/hero.tsx, hidden while a filter is on), then every processed call
+// grouped by sector, as compact cards with the call's move against its sector ETF, the top moment and the call's
+// themes. Filter by ticker, company, quarter or sector, or by 1 theme with the chips under the header, and sort by
+// date or move size. j / k select a card, Enter opens it, / filters (LibraryKeys).
 import type { Metadata } from "next";
 import Link from "next/link";
+import Hero from "@/components/hero";
 import LibraryKeys from "@/components/library-keys";
 import { listCalls } from "@/lib/data";
 import { ak } from "@/lib/keymap";
@@ -117,12 +119,15 @@ export default async function Library({ searchParams }: PageProps<"/">) {
     groups.set(g, [...(groups.get(g) ?? []), c]);
   }
   const ordered = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  // the hero holds the page's h1, so with a filter on (no hero) the library title takes it
+  const hero = !q && !theme, Title = hero ? "h2" : "h1";
   return (
     <div className="mx-auto max-w-6xl">
       <LibraryKeys />
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 mb-4">
+      {hero && <Hero n={all.length} />}
+      <div id="library" className="scroll-mt-4 flex flex-wrap items-end gap-x-4 gap-y-2 mb-4">
         <div className="mr-auto">
-          <h1 className="text-2xl leading-tight">Call library</h1>
+          <Title className="text-xl leading-tight">Call library</Title>
           <p className="text-sm text-muted">
             {all.length} earnings calls. Each card shows the stock&rsquo;s move against its sector ETF over the call
             and the statement just before its biggest abnormal minute.{" "}
