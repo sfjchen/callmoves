@@ -1,0 +1,124 @@
+WEBVTT
+
+00:00:00.140 --> 00:00:05.660
+Hi, everyone. I'm Jon. In this course, I made CallMoves. I ideated this with my project
+
+00:00:05.660 --> 00:00:12.060
+mentor and boss at my summer internship, the UVA Endowment. And this product is for the
+
+00:00:12.060 --> 00:00:17.740
+sole purpose of watching a stock while listening to its earnings call at the same time with
+
+00:00:17.740 --> 00:00:22.740
+real-time stock data. It shows you exactly what is being said and how the stock moves
+
+00:00:22.740 --> 00:00:25.260
+right before it does.
+
+00:00:25.260 --> 00:00:30.940
+So this product is mainly two parts, the transcripts and the charts. And they're lined up together
+
+00:00:30.940 --> 00:00:35.540
+by CallMoves in order to have both on one clock side by side. So you can see how the
+
+00:00:35.540 --> 00:00:41.820
+stock is affected by everything that happens in the earnings call and from the previous earnings
+
+00:00:41.820 --> 00:00:46.620
+call releases of the 10-K and other financial filings as well.
+
+00:00:46.620 --> 00:00:51.820
+Here's Wells Fargo's third quarter call. At 10:31, management said that markets income
+
+00:00:51.820 --> 00:00:57.180
+will be slightly below $2 billion, calling it 1.8-ish. And in the next five minutes, Wells
+
+00:00:57.180 --> 00:01:03.260
+Fargo falls two thirds of a percent against the bank sector fund on 6.5 times normal volume
+
+00:01:03.260 --> 00:01:09.180
+chart, transcript, and audio all follow 1 cursor.
+
+00:01:09.180 --> 00:01:16.220
+We use an LLM, Claude in this case, through its API, to get every flagged minute and rank
+
+00:01:16.220 --> 00:01:20.860
+it as different moments throughout the call with the exact quote, whether the quote was
+
+00:01:20.860 --> 00:01:25.300
+new or already in the press release and the confidence grade.
+
+00:01:25.300 --> 00:01:29.620
+I built this product mostly as an educational tool, but with potential in the future to
+
+00:01:29.620 --> 00:01:35.740
+identify signals that people haven't already identified and read how current players in
+
+00:01:35.740 --> 00:01:39.580
+the market trade based on earnings calls. I made it so that you could test it yourself
+
+00:01:39.580 --> 00:01:44.920
+too. And there's Guess the move where you listen to the call, you look at the transcript,
+
+00:01:44.920 --> 00:01:49.180
+and at a real moment, you get to choose whether the stock will, from what they said,
+
+00:01:49.180 --> 00:01:54.900
+most likely beat or trail the sector, and then it'll show you whether your
+
+00:01:54.900 --> 00:01:59.500
+guess was correct. So CallMoves is different because no other
+
+00:01:59.500 --> 00:02:05.620
+product has the transcript, the audio and the price chart all in one place, as well
+
+00:02:05.620 --> 00:02:10.000
+as starting from the price and looking at the words and checking the quotes against the
+
+00:02:10.000 --> 00:02:16.820
+movements in the stock price. So we actually try and attempt at reading these signals and
+
+00:02:16.820 --> 00:02:21.100
+learning from them. Our product workflow is pretty simple. We
+
+00:02:21.100 --> 00:02:25.880
+first transcribe the audio using Whisper and the pyannote model with a timestamp on every word. And
+
+00:02:25.880 --> 00:02:29.480
+then at every one minute interval, we flag the minutes with a stock move far more than
+
+00:02:29.480 --> 00:02:35.540
+its sector. its index. And then we have Claude read the five minutes of talk before
+
+00:02:35.540 --> 00:02:40.020
+each one, pull out the claims and check the claims against the press release, ranking the
+
+00:02:40.020 --> 00:02:45.320
+top five moments and contributing factors. Limitations of this product include the lower
+
+00:02:45.320 --> 00:02:50.920
+volume and activity, especially since most earnings calls are after hours of stock trading.
+
+00:02:50.920 --> 00:02:56.500
+So you have to use 24 hours stock charts, as well as pull live prices from different
+
+00:02:56.500 --> 00:03:02.220
+feeds. And across 432 calls that we analyzed prices did move more during the call, but
+
+00:03:02.220 --> 00:03:06.460
+you aren't always able to trace exactly what sentence and what factored into that since
+
+00:03:06.460 --> 00:03:09.900
+there's so many variables that contribute to this.
+
+00:03:09.900 --> 00:03:13.880
+If you want, you should try this product too. You can do it with any earnings call.
+
+00:03:13.880 --> 00:03:17.360
+If you paste an audio link or get your own replay, or I could look it up for
+
+00:03:17.360 --> 00:03:23.920
+you in the submit a call section of my website. I put it on my website as an extra page at
+
+00:03:23.920 --> 00:03:28.000
+callmoves.sfjc.dev. Well, thank you so much.

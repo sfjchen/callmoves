@@ -1,7 +1,7 @@
 // Demo page ("How it works"): the whole story in 1 scroll for a first-time visitor and for the owner's live demo.
-// Order: the problem as 3 tiles, 1 real example, the pipeline diagram, how CallMoves differs, ways in, the
-// research numbers, the design choices by area (Under the hood, #tech) and a collapsed glossary. Short labels
-// and big numbers, no paragraphs. /about redirects here, and other pages link to #differs.
+// Order: the problem as 3 tiles, the narrated demo video (#video), 1 real example, the pipeline diagram, how
+// CallMoves differs, ways in, the research numbers, the design choices by area (Under the hood, #tech) and a
+// collapsed glossary. Short labels and big numbers, no paragraphs. /about redirects here, and other pages link to #differs.
 import type { Metadata } from "next";
 import Link from "next/link";
 import Diagram from "@/components/diagram";
@@ -10,6 +10,9 @@ import { DEMO } from "@/lib/demo";
 import { dir, DIR_TEXT, pct } from "@/lib/format";
 
 export const metadata: Metadata = { title: "How it works | CallMoves" };
+
+// The narrated demo video and its poster, on the public Hugging Face dataset that holds the call audio.
+const VIDEO = "https://huggingface.co/datasets/jchen04/callmoves-audio/resolve/main/demo/callmoves-demo";
 
 const PROBLEM: [string, string][] = [
   ["Transcript", "words, no price"], ["Chart", "price, no words"], ["CallMoves", "both on 1 clock"],
@@ -123,6 +126,16 @@ export default function Demo() {
           </li>,
         ])}
       </ul>
+
+      <h2 id="video" className="mt-10 text-2xl scroll-mt-4">Watch the demo <span className="text-base font-normal
+        text-muted">3 min</span></h2>
+      <div className="card mt-3 overflow-hidden">
+        <video controls preload="none" playsInline poster={`${VIDEO}-poster.jpg`} className="block aspect-video w-full
+          bg-ink">
+          <source src={`${VIDEO}.mp4`} type="video/mp4" />
+          <track kind="captions" src="/callmoves-demo.vtt" srcLang="en" label="English" default />
+        </video>
+      </div>
 
       <h2 className="mt-10 text-2xl">An example</h2>
       <section className="hero-demo card mt-3 grid gap-4 p-4 sm:p-5 md:grid-cols-2 md:items-center">
