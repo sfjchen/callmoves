@@ -28,6 +28,8 @@ for (const [path, heading] of [
 ] as const) {
   test(`${path} loads cleanly and passes axe`, async ({ page }) => {
     const errors = await open(page, path);
+    // axe skips closed <details>, so open every fold first
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
     await expect(page.locator("body")).toContainText(heading);
     expect(errors.filter((e) => !/audio|media|favicon/i.test(e))).toEqual([]);
     expect(await axe(page)).toEqual([]);

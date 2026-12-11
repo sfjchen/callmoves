@@ -1,7 +1,7 @@
 // Demo page ("How it works"): the whole story in 1 scroll for a first-time visitor and for the owner's live demo.
-// Order: the problem as 3 tiles, 1 real example, the pipeline diagram, how CallMoves differs, ways in, the research
-// numbers and a collapsed glossary. Short labels and big numbers, no paragraphs. /about redirects here, and other
-// pages link to #differs.
+// Order: the problem as 3 tiles, 1 real example, the pipeline diagram, how CallMoves differs, ways in, the
+// research numbers, the design choices by area (Under the hood, #tech) and a collapsed glossary. Short labels
+// and big numbers, no paragraphs. /about redirects here, and other pages link to #differs.
 import type { Metadata } from "next";
 import Link from "next/link";
 import Diagram from "@/components/diagram";
@@ -35,6 +35,48 @@ const STATS: [string, string][] = [
   ["+0.24", "price moves more in-call (432 calls)"],
   ["Not proven", "which sentence moved it"],
   ["0.73 vs 0.56", "last sentence beats the ranking"],
+];
+
+// Architecture and design choices for "Under the hood", from docs/DECISIONS.md: [area, tagline, [choice, why][]].
+const TECH: [string, string, [string, string][]][] = [
+  ["Method", "What counts as a moment", [
+    ["Price first, then the words", "Reading the whole call finds what sounds important, not what moved"],
+    ["Only the 5 minutes before a flagged minute", "Keeps every claim tied to a measured move"],
+    ["Move = stock minus its sector ETF", "Removes market and sector swings, and any reader can check the ETF"],
+    ["Verbatim quotes or dropped", "A paraphrase cannot be checked against the audio"],
+    ["Novelty vs the release and last quarter", "Old news cannot explain a new move"],
+    ["Skip 9:25 to 9:35 ET", "The opening auction moves every stock"],
+    ["Pre-move statements graded at most medium", "The price may have shaped what was said"],
+  ]],
+  ["Data", "Where the inputs come from", [
+    ["Whisper large-v3 + pyannote on a Modal GPU", "Word times and speakers, the CPU took 1 h a call"],
+    ["GPU falls back L4, A10, T4", "L4 capacity can vanish for hours"],
+    ["1-minute bars from Massive (Polygon)", "yfinance keeps 30 days and showed a bogus block print"],
+    ["Names only with a verbatim introduction", "A wrong CEO name misattributes a quote"],
+    ["Audio on a public Hugging Face dataset", "Free storage past Supabase's 1 GB"],
+  ]],
+  ["System", "How a call gets processed and served", [
+    ["Next.js 16 on Vercel", "Server-rendered pages, fast first load"],
+    ["Worker on GitHub Actions, every 15 min, 4 at once", "Free, keys stay as repo secrets, no server to babysit"],
+    ["Supabase Postgres, row-level security on", "Public reads finished calls, writes only on the server"],
+    ["No login, 3 submits an hour per visitor", "$0.27 a call at the median, at most 20 calls a day"],
+    ["Claude output cached per call", "Reruns and CI cost nothing and need no key"],
+    ["Pure functions over typed models", "Offline fixture and tests are the feedback loop"],
+  ]],
+  ["Evaluation", "How the claims were tested", [
+    ["Price-only panel, plan committed first", "459 of 1,090 calls, no tuning after seeing results"],
+    ["14 held-out calls, pre-registered", "77 development calls tuned the thresholds"],
+    ["Blind raters never see CallMoves' picks", "Labels can't grade the ranking against itself"],
+    ["Simple baselines beside every score", "The last sentence before a move beats the ranking"],
+    ["No predictive model ships", "A ridge model scored -0.001 on the next 5 minutes"],
+  ]],
+  ["Quality", "How it stays correct", [
+    ["Guess mode gets data cut at the moment", "The page source must not leak the answer"],
+    ["109 pipeline, 302 unit, 19 browser tests in CI", "Every shipped call JSON is checked too"],
+    ["Accessibility checks (axe) on the 5 main pages", "No serious WCAG 2.1 AA violations, full keyboard use"],
+    ["AI review on every PR, auditor agents before a release",
+      "An independent check catches what the builder misses"],
+  ]],
 ];
 
 const TERMS: [string, string][] = [
@@ -156,6 +198,30 @@ export default function Demo() {
       </div>
       <p className="mt-3 text-sm text-muted">So moments are &ldquo;associated with&rdquo; a statement, never
         &ldquo;caused&rdquo;.</p>
+
+      <h2 id="tech" className="mt-10 text-2xl scroll-mt-4">Under the hood</h2>
+      <p className="mt-1 text-sm text-muted">Architecture and design choices, each with why. Open any area.</p>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        {TECH.map(([area, tag, rows]) => (
+          <details key={area} className="card group px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-baseline gap-2
+              [&::-webkit-details-marker]:hidden">
+              <span className="font-semibold">{area}</span>
+              <span className="text-sm text-muted">{tag}</span>
+              <span className="ml-auto text-muted group-open:rotate-90 transition-transform" aria-hidden>
+                &rsaquo;</span>
+            </summary>
+            <ul className="mt-3 space-y-2 text-[15px]">
+              {rows.map(([c, why]) => (
+                <li key={c}>
+                  <span className="font-semibold">{c}</span>
+                  <span className="block text-sm text-muted">{why}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
 
       <details className="card mt-8 px-4 py-3">
         <summary className="cursor-pointer font-semibold">Glossary</summary>
