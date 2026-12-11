@@ -40,16 +40,18 @@ function Sparkline({ pts }: { pts: number[] }) {
 }
 
 /**
- * Renders 1 call as a card: ticker, company and date, the call's move vs its ETF with a sparkline, the top moment
- * with its time, 5-minute move and quote, and up to 3 themes.
+ * Renders 1 company as a card: its first call in the current sort (ticker, company and date, the call's move vs its
+ * ETF with a sparkline, the top moment with its time, 5-minute move and quote, and up to 3 themes), then links to
+ * the company's other calls, newest first, each with its call move.
  */
-function CallCard({ c }: { c: CallSummary }) {
+function CallCard({ c, more }: { c: CallSummary; more: CallSummary[] }) {
   const end = c.spark[c.spark.length - 1] ?? 0, top = c.top_moment;
   // a call with no trades recorded during it has no in-call bars, so its moments carry the move into the next session
   const closed = c.spark.length === 0;
   const date = new Date(c.call_start).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZ });
   return (
-    <Link href={`/calls/${c.id}`} data-row className="card card-hover block p-3 sm:p-3.5">
+    <div className="card card-hover">
+    <Link href={`/calls/${c.id}`} data-row className="block rounded-[inherit] p-3 sm:p-3.5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
@@ -90,6 +92,21 @@ function CallCard({ c }: { c: CallSummary }) {
         </div>
       )}
     </Link>
+    {more.length > 0 && (
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2 text-xs sm:px-3.5">
+        <span className="text-muted">Other calls</span>
+        {more.map((m) => {
+          const e = m.spark[m.spark.length - 1];
+          return (
+            <Link key={m.id} href={`/calls/${m.id}`}
+              className="tap tabular rounded-full border border-line px-2 py-0.5 hover:border-accent">
+              {shortQuarter(m.quarter)}{e != null && <span className={`ml-1 ${DIR_TEXT[dir(e)]}`}>{pct(e)}</span>}
+            </Link>
+          );
+        })}
+      </div>
+    )}
+    </div>
   );
 }
 
@@ -113,12 +130,16 @@ export default async function Library({ searchParams }: PageProps<"/">) {
     ...(t !== theme && { theme: t }) })}`;
   const key = (c: CallSummary) => sort === "call" ? -Math.abs(c.spark[c.spark.length - 1] ?? 0)
     : sort === "moment" ? -Math.abs(c.top_moment?.adj_ret_5m ?? 0) : -new Date(c.call_start).getTime();
-  const groups = new Map<string, CallSummary[]>();
+  // sector -> ticker -> calls: a company's calls share 1 card, led by its first call in the sort
+  const groups = new Map<string, Map<string, CallSummary[]>>();
   for (const c of [...calls].sort((a, b) => key(a) - key(b))) {
-    const g = SECTOR[c.etf ?? ""] ?? "Other";
-    groups.set(g, [...(groups.get(g) ?? []), c]);
+    const g = SECTOR[c.etf ?? ""] ?? "Other", byCo = groups.get(g) ?? new Map<string, CallSummary[]>();
+    byCo.set(c.ticker, [...(byCo.get(c.ticker) ?? []), c]);
+    groups.set(g, byCo);
   }
-  const ordered = [...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const newest = (a: CallSummary, b: CallSummary) => +new Date(b.call_start) - +new Date(a.call_start);
+  const ordered = [...groups.entries()].map(([g, byCo]) => [g, [...byCo.values()]] as const)
+    .sort((a, b) => b[1].flat().length - a[1].flat().length || a[0].localeCompare(b[0]));
   // the hero holds the page's h1, so with a filter on (no hero) the library title takes it
   const hero = !q && !theme, Title = hero ? "h2" : "h1";
   return (
@@ -160,17 +181,20 @@ export default async function Library({ searchParams }: PageProps<"/">) {
       {calls.length === 0 ? (
         <p className="text-muted">{all.length === 0 ? "No processed calls yet." :
           `No call matches${q ? ` "${q}"` : ""}${theme ? ` with theme ${theme}` : ""}.`}</p>
-      ) : ordered.map(([sector, cs]) => (
+      ) : ordered.map(([sector, cos]) => (
         <details key={sector} open className="mb-5 group">
           <summary className="tap-min flex cursor-pointer items-center gap-2 border-b border-line pb-1 mb-2.5
             list-none [&::-webkit-details-marker]:hidden">
             <span className="text-muted text-xs w-3 transition-transform group-open:rotate-90">▸</span>
             <h2 className="text-base">{sector}</h2>
-            <span className="text-xs text-muted tabular">{cs.length} {cs.length === 1 ? "call" : "calls"}
-              {cs[0].etf && ` · vs ${cs[0].etf}`}</span>
+            <span className="text-xs text-muted tabular">
+              {cos.flat().length} {cos.flat().length === 1 ? "call" : "calls"}
+              {cos.length < cos.flat().length && ` · ${cos.length} ${cos.length === 1 ? "company" : "companies"}`}
+              {cos[0][0].etf && ` · vs ${cos[0][0].etf}`}
+            </span>
           </summary>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {cs.map((c) => <CallCard key={c.id} c={c} />)}
+            {cos.map(([c, ...rest]) => <CallCard key={c.ticker} c={c} more={rest.sort(newest)} />)}
           </div>
         </details>
       ))}
