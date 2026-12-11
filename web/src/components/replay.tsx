@@ -18,7 +18,7 @@ import Comps from "@/components/comps";
 import { usePageKeys } from "@/lib/hotkeys";
 import { ak } from "@/lib/keymap";
 import { getStored, setStored, useStored } from "@/lib/local";
-import { benchName, clip, momentLine } from "@/lib/share";
+import { benchName, clip, momentLine, topMoment } from "@/lib/share";
 
 const MAX_TICKS = 40;  // more search matches than this would fill the chart with ticks, so it shows none
 const BEFORE_MS = 45 * 60_000; // chart window: 45 min before the call ...
@@ -116,7 +116,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const start = useMemo(() => new Date(data.call.call_start).getTime() - offset, [data.call.call_start, offset]);
   const endMs = new Date(data.call_end).getTime() - start;
   const [cursorMs, setCursorMs] = useState(guess?.ms ??
-    (data.moments.find((m) => m.rank === initialRank) ?? data.moments[0])?.t0_ms ?? offset);
+    (data.moments.find((m) => m.rank === initialRank) ?? topMoment(data))?.t0_ms ?? offset);
   const [audioOk, setAudioOk] = useState<boolean | null>(null); // null until the HEAD check on the Supabase URL answers
   useEffect(() => {
     const url = data.call.audio_url;
@@ -199,6 +199,10 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const flaggedCount = data.bars.filter((b) => b.flagged).length;
   const est = (data.estimates ?? []).filter((e) => e.role === "reported");
   const lead = data.moments[0];
+  const top = topMoment(data);
+  // up to 2 turns in the 5 minutes before the top quote, so its lead-up reads in context
+  const before = useMemo(() => top ? data.segments.filter((x) => x.seg_id < top.seg_id &&
+      x.t0_ms >= top.t0_ms - 300_000).slice(-2) : [], [data.segments, top]);
   // built from the server's cut call (initial), so it holds only bars and consensus dated before the quote
   const cutAt = guess && !full ? guess.ms : null; // set while the chart still hides everything after the guess point
   const showComps = !!guess && !full && !!initial.context && initial.context.ts.length > 0;
@@ -512,21 +516,34 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
 
       {!hide && (
         <section className="card mt-3 mb-4 px-4 py-4 sm:px-6" aria-label="Top moment">
-          {lead ? (
+          {top ? (
             <>
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 tabular">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted">Top moment</span>
-                <span className={`text-2xl font-semibold ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
-                  {GLYPH[dir(lead.adj_ret_5m)]} {pct(lead.adj_ret_5m)}</span>
-                <span className="text-lg font-semibold">{clock(lead.ts)} ET</span>
+                <span className={`text-2xl font-semibold ${DIR_TEXT[dir(top.adj_ret_5m)]}`}>
+                  {GLYPH[dir(top.adj_ret_5m)]} {pct(top.adj_ret_5m)}</span>
+                <span className="text-lg font-semibold">{clock(top.ts)} ET</span>
                 <span className="text-sm text-muted">
-                  vs {benchLabel} in 5 min on {lead.vol_mult.toFixed(1)}x volume
-                  {lead.spillover && ` (${SPILL_LABEL[lead.spillover]})`}</span>
+                  vs {benchLabel} in 5 min on {top.vol_mult.toFixed(1)}x volume</span>
+                {top.spillover === "sector" && <span className="rounded bg-highlight/60 px-1.5 text-xs text-ink">
+                  Likely sector-wide: peers moved too</span>}
+                {top.spillover === "company" && <span className="text-xs text-muted">stock moved alone</span>}
+                {top.confidence === "low" && <span className="rounded bg-highlight/60 px-1.5 text-xs text-ink">
+                  Low confidence</span>}
               </p>
-              <p className="mt-2 text-sm font-semibold">{shortSpeaker(lead.speaker, lead.name)}</p>
+              {before.length > 0 && (
+                <div className="mt-2 space-y-0.5 text-sm text-muted" aria-label="Said just before">
+                  <p className="text-xs font-semibold uppercase tracking-wide">Just before</p>
+                  {before.map((x) => <p key={x.seg_id} className="leading-snug">
+                    <span className="font-semibold">{shortSpeaker(x.speaker, x.name)}:</span> {clip(x.text, 200)}</p>)}
+                </div>
+              )}
+              <p className="mt-2 text-sm font-semibold">{shortSpeaker(top.speaker, top.name)}</p>
               <blockquote className="mt-1 border-l-2 border-line pl-3 italic leading-snug">
-                &ldquo;{clip(lead.quote, 160)}&rdquo;
+                &ldquo;{clip(top.quote, 160)}&rdquo;
               </blockquote>
+              <p className="mt-1 text-xs text-muted">Associated with the move, not proven to cause it. The words
+                before it may matter as much.</p>
             </>
           ) : (
             <p className="text-sm text-muted">No minute cleared the abnormal-move threshold during the call.</p>
@@ -541,9 +558,9 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                   <span className={DIR_TEXT[dir(m.adj_ret_5m)]}>{pct(m.adj_ret_5m)}</span>
                 </button>
               ))}
-              {audioOk && lead && (
-                <button onClick={() => { select(lead); void audioRef.current?.play(); }}
-                  className="tap rounded-full bg-brand px-2.5 py-0.5 text-white">▶ Play #1</button>
+              {audioOk && top && (
+                <button onClick={() => { select(top); void audioRef.current?.play(); }}
+                  className="tap rounded-full bg-brand px-2.5 py-0.5 text-white">▶ Play #{top.rank}</button>
               )}
               <span className="hidden lg:inline ml-auto text-muted">Press <kbd>?</kbd> for keyboard shortcuts</span>
             </div>
