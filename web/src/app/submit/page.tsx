@@ -64,19 +64,21 @@ export default async function Submit({ searchParams }: PageProps<"/submit">) {
   return (
     <div className="mx-auto max-w-3xl text-sm">
       <h1 className="mb-2 text-2xl leading-tight">Submit a call</h1>
-      <p className="text-muted mb-4">Paste a call&apos;s audio link. Results in about 25 minutes, up to 3 an hour.</p>
+      <p className="text-muted mb-4">Enter a ticker and quarter. CallMoves finds the call audio and release.
+        Results in about 25 minutes, up to 3 an hour.</p>
       {err && <p className="mb-3 rounded bg-down/5 px-3 py-2 text-down">{err}</p>}
       <form action={submit} className="card mb-8 grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
         {field("ticker", "Ticker", "WFC")}
         {field("quarter", "Quarter", "Q3-2026")}
-        {field("audio_url", "Audio link (mp3, m4a or mpeg)", "https://...", true, "url")}
-        {field("call_start", "Call start (US Eastern)", "", true, "datetime-local")}
-        <div className="sm:col-span-2">
-          {field("release_url", "Earnings release (PDF or HTML)", "https://...", true, "url")}
-        </div>
         <details className="sm:col-span-2">
           <summary className="cursor-pointer font-semibold">More details</summary>
+          <p className="mt-2 text-muted">Leave blank to have CallMoves find them.</p>
           <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {field("audio_url", "Audio link (mp3, m4a or mpeg)", "https://...", false, "url")}
+            {field("call_start", "Call start (US Eastern)", "", false, "datetime-local")}
+            <div className="sm:col-span-2">
+              {field("release_url", "Earnings release (PDF or HTML)", "https://...", false, "url")}
+            </div>
             {field("company", "Company", "Filled from the ticker when known", false)}
             <label className="block">
               <span className="text-muted">Sector ETF (optional)</span>

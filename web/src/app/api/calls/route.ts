@@ -11,7 +11,8 @@ export async function GET(req: Request) {
   return NextResponse.json(ticker ? calls.filter((c) => c.ticker === ticker) : calls);
 }
 
-// POST /api/calls {ticker, quarter, etf, call_start (ISO with offset), audio_url, release_url, prior_url?, company?}
+// POST /api/calls {ticker, quarter, etf?, call_start? (ISO with offset), audio_url?, release_url?, prior_url?,
+// company?}: the worker finds a missing call start, audio or release from the ticker and quarter
 // -> 202 {id, status: "queued", status_url}, rate-limited per IP. The worker picks it up within about 15 minutes, and
 // status_url (a page) or GET /api/submissions/{id} (JSON) shows its progress.
 export const POST = (req: Request) => withPost(req, async (body, ip) => {

@@ -43,6 +43,8 @@ describe("submit validation", () => {
     expect(easternToIso("2026-10-13T10:00:00Z")).toBe("2026-10-13T10:00:00Z");
   });
   it("accepts a complete past call", () => expect(invalid(ok)).toBeNull());
+  it("accepts a ticker and quarter alone", () =>
+    expect(invalid({ ...ok, call_start: "", audio_url: "", release_url: "" })).toBeNull());
   it.each([
     ["ticker", { ticker: "wfc1" }], ["quarter", { quarter: "Q5-2026" }], ["etf", { etf: "QQQ" }],
     ["start", { call_start: "2026-10-13T10:00" }], ["future", { call_start: "2999-01-01T10:00:00Z" }],
