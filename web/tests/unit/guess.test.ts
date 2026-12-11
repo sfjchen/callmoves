@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { barsBefore, contextBefore, cutMs, goingIn, guessOrder, knownEstimates } from "@/lib/guess";
+import { topMoment } from "@/lib/share";
 import type { CallOutput } from "@/lib/types";
 
 const DIR = join(__dirname, "../../data");
@@ -12,8 +13,11 @@ const calls = readdirSync(DIR).filter((f) => f.endsWith(".json"))
   .filter(([, c]) => c.moments.length > 0);
 
 describe.each(calls)("%s guess cut", (_, c) => {
-  const top = c.moments[0];
+  const top = topMoment(c)!;
   const cut = cutMs(c, top);
+  it("cuts at the moment the library card shows, the one /guess picks the call by", () => {
+    expect(c.summary.top_moment?.ts).toBe(top.ts);
+  });
   const bars = barsBefore(c.bars, cut);
   it("keeps only bars whose minute closed by the cut", () => {
     for (const b of bars) expect(new Date(b.ts).getTime() + 60_000).toBeLessThanOrEqual(cut);
@@ -48,8 +52,8 @@ describe.each(calls)("%s guess cut", (_, c) => {
 });
 
 describe("guessOrder", () => {
-  const eligible = calls.filter(([, c]) => !c.open_reaction && c.moments[0].adj_ret_5m !== 0)
-    .map(([f, c]) => ({ id: f, up: c.moments[0].adj_ret_5m > 0 }));
+  const eligible = calls.filter(([, c]) => !c.open_reaction && topMoment(c)!.adj_ret_5m !== 0)
+    .map(([f, c]) => ({ id: f, up: topMoment(c)!.adj_ret_5m > 0 }));
   const order = guessOrder(eligible);
   const up = new Map(eligible.map((e) => [e.id, e.up]));
   it("serves every call once, the same way each time", () => {
