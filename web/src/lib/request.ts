@@ -1,5 +1,5 @@
-// Server-only helpers shared by the submit and study endpoints: reading a JSON POST body with the visitor's IP,
-// trimming its string fields, hashing the IP, and counting a visitor's recent rows so both tables rate-limit alike.
+// Server-only helpers for the submit endpoint: reading a JSON POST body with the visitor's IP,
+// trimming its string fields, hashing the IP, and counting a visitor's recent rows for the rate limit.
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
 import { SB_SERVICE, sb } from "./supabase";

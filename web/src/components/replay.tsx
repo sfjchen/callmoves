@@ -68,7 +68,7 @@ function noSub(): () => void {
 }
 
 /**
- * Returns the link to moment `rank` without the study parameters.
+ * Returns the link to moment `rank`, dropping any other query parameters.
  */
 function momentUrl(rank: number): string {
   return `${window.location.origin}${window.location.pathname}?m=${rank}`;
@@ -95,15 +95,13 @@ function copyLink(rank: number): Promise<boolean> {
 
 /**
  * Renders the replay view: header, price chart, audio player, ranked moments and transcript. All times are in ms
- * since audio t=0, which is the call start minus audio_offset_ms, so wall clock = start + ms. `baseline` (study
- * condition) hides the moments panel, the scoring explanation and the numbered markers. `initialRank` (from a shared
- * ?m= link) is the moment selected on load. Search and the Q&A band come from the transcript alone, so they stay in
- * the baseline view. `guess` (?guess=1) gets a call cut at its top moment and hides what baseline hides until the
- * reader answers, then fetches the full call and shows it in place with the answer and a score kept in the
- * cm_guesses cookie (call id -> right), which /guess reads to skip calls already guessed.
+ * since audio t=0, which is the call start minus audio_offset_ms, so wall clock = start + ms. `initialRank` (from a
+ * shared ?m= link) is the moment selected on load. `guess` (?guess=1) gets a call cut at its top moment and hides the
+ * moments panel, the scoring explanation and the numbered markers until the reader answers, then fetches the full
+ * call and shows it in place with the answer and a score kept in the cm_guesses cookie (call id -> right), which /guess reads to skip calls already guessed.
  */
-export default function Replay({ data: initial, baseline = false, initialRank, guess }: {
-  data: CallOutput; baseline?: boolean; initialRank?: number;
+export default function Replay({ data: initial, initialRank, guess }: {
+  data: CallOutput; initialRank?: number;
   guess?: GuessInfo;
 }) {
   const [full, setFull] = useState<CallOutput | null>(null); // the whole call, fetched once the guess is in
@@ -111,7 +109,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const [guessState, setGuessState] = useState<"ask" | "busy" | "error">("ask");
   const asking = useRef(false);
   const data = full ?? initial;
-  const hide = baseline || (!!guess && !full);
+  const hide = !!guess && !full;
   const offset = data.call.audio_offset_ms ?? 0;
   const start = useMemo(() => new Date(data.call.call_start).getTime() - offset, [data.call.call_start, offset]);
   const endMs = new Date(data.call_end).getTime() - start;
@@ -305,7 +303,6 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
         void copyLink(m.rank).then((ok) => ok && setNote(`Copied the link to moment ${m.rank}`));
         return true;
       case "library":
-        if (baseline) return false;
         router.push("/");
         return true;
       default: return false;
@@ -341,7 +338,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
     if (!hide && !sp.has("m") && !sp.has("guess") && at > offset + RESUME_MIN_MS) setResume(at);
   }, [posKey, hide, offset]);
 
-  // Saves the playback position of a call that is not cut for a guess or the study.
+  // Saves the playback position of a call that is not cut for a guess.
   function savePos(a: HTMLAudioElement) {
     lastSave.current = Date.now();
     if (!hide) setStored(posKey, String(Math.round(a.currentTime * 1000)));

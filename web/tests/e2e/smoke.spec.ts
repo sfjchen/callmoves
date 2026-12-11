@@ -23,7 +23,7 @@ async function axe(page: Page): Promise<string[]> {
 }
 
 for (const [path, heading] of [
-  ["/", /earnings call/i], [`/calls/${CALL}`, /Wells Fargo|WFC/], ["/submit", /submit/i], ["/study", /study|time/i],
+  ["/", /earnings call/i], [`/calls/${CALL}`, /Wells Fargo|WFC/], ["/submit", /submit/i],
   ["/demo", /see what was said right before the stock moved/i],
 ] as const) {
   test(`${path} loads cleanly and passes axe`, async ({ page }) => {

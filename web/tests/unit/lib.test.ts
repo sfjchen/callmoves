@@ -1,7 +1,6 @@
-// Unit tests for the pure helpers the replay, share links, study and submit form depend on.
+// Unit tests for the pure helpers the replay, share links and submit form depend on.
 import { describe, expect, it } from "vitest";
 import { clock, dir, mmss, pct, shortQuarter } from "@/lib/format";
-import { goldTs, withinGold } from "@/lib/gold";
 import { ak, KEYMAP } from "@/lib/keymap";
 import { clip, sharedMoment, topMoment } from "@/lib/share";
 import { easternToIso, invalid } from "@/lib/submit";
@@ -55,7 +54,7 @@ describe("submit validation", () => {
 
 describe("keymap", () => {
   it("never binds 1 key to 2 actions on the same page", () => {
-    for (const page of ["library", "replay", "label"] as const) {
+    for (const page of ["library", "replay"] as const) {
       const keys = [...KEYMAP.all, ...KEYMAP[page]].filter((a) => !a.doc).flatMap((a) => a.keys);
       expect(new Set(keys).size, page).toBe(keys.length);
     }
@@ -75,20 +74,6 @@ function call(cum: number[], moments: Partial<CallOutput["moments"][number]>[] =
   return { call: { call_start: bars[0].ts, etf: "XLF" }, call_end: bars[bars.length - 1].ts, bars, moments,
   } as unknown as CallOutput;
 }
-
-describe("study gold minute", () => {
-  it("picks the start of the largest 5-minute move inside the call", () => {
-    const c = call([0, 0, 0, 0, 0, 0, 0, -0.01, -0.02, -0.02, -0.02, -0.02, -0.02]);
-    expect(clock(goldTs(c)!)).toBe("10:03");
-  });
-  it("has no gold minute when no bar has a bar 5 minutes later", () => {
-    expect(goldTs(call([0, 0.01, 0.02]))).toBeNull();
-  });
-  it("counts answers within 2 minutes as correct", () => {
-    expect(withinGold("10:05", "10:03")).toBe(true);
-    expect(withinGold("10:06", "10:03")).toBe(false);
-  });
-});
 
 describe("share links", () => {
   const c = call([0], [{ rank: 1, quote: "a" }, { rank: 2, quote: "b" }]);

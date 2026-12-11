@@ -1,6 +1,5 @@
-// Replay page for 1 call, with the study bar and the stripped baseline view when opened from /study. ?m=<rank> opens
-// with that moment selected, and the page's Open Graph and Twitter tags preview it. ?guess=1 cuts the call at its
-// top moment and asks which way the stock went next.
+// Replay page for 1 call. ?m=<rank> opens with that moment selected, and the page's Open Graph and Twitter tags
+// preview it. ?guess=1 cuts the call at its top moment and asks which way the stock went next.
 import { createHash } from "crypto";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -10,7 +9,6 @@ import { dir, shortQuarter } from "@/lib/format";
 import { barsBefore, contextBefore, cutMs, knownEstimates } from "@/lib/guess";
 import { benchName, momentLine, NO_MOMENT, sharedMoment } from "@/lib/share";
 import Replay from "@/components/replay";
-import StudyBar from "@/components/study-bar";
 
 export const dynamic = "force-dynamic";
 const GUESS_LINE = "Hear the call up to its biggest moment, then guess which way the stock went.";
@@ -59,8 +57,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/cal
 }
 
 /**
- * Renders the replay view for 1 call, or the 404 page for an unknown id. With ?study=callmoves|baseline&p=<id> it
- * adds the study bar, and the baseline condition gets the stripped call. With ?guess=1 it sends only the bars that
+ * Renders the replay view for 1 call, or the 404 page for an unknown id. With ?guess=1 it sends only the bars that
  * closed before the top moment and the turns up to it, so the answer is not in the page, and the replay fetches the
  * full call once the reader guesses.
  */
@@ -79,16 +76,5 @@ export default async function CallPage({ params, searchParams }: PageProps<"/cal
       name: top.name, bench: benchName(call), novel: top.novel, matchedDoc: top.matched_doc, metric: top.metric,
       kind: top.kind }} />;
   }
-  const pid = typeof sp.p === "string" && /^[A-Za-z0-9-]{4,40}$/.test(sp.p) ? sp.p : null;
-  const study = pid && (sp.study === "callmoves" || sp.study === "baseline") ? sp.study : null;
-  if (!study) return <Replay data={call} initialRank={sharedMoment(call, sp.m)?.rank} />;
-  const base = study === "baseline";
-  return (
-    <>
-      <StudyBar callId={id} pid={pid!} condition={study} />
-      <div className="h-10" />
-      <Replay data={base ? { ...strip(call, () => true, () => true), open_reaction: call.open_reaction,
-        stats: call.stats } : call} baseline={base} />
-    </>
-  );
+  return <Replay data={call} initialRank={sharedMoment(call, sp.m)?.rank} />;
 }

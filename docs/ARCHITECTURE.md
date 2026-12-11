@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-  U[Reader] -->|browse, replay, guess, study| W[Next.js 16 on Vercel<br/>web/]
+  U[Reader] -->|browse, replay, guess| W[Next.js 16 on Vercel<br/>web/]
   U -->|/submit| W
-  W -->|read calls, queue submissions,<br/>store study trials| DB[(Supabase Postgres<br/>callmoves_*)]
+  W -->|read calls, queue submissions| DB[(Supabase Postgres<br/>callmoves_*)]
   GA[GitHub Actions worker<br/>every 15 min, 4 in parallel] -->|claim queued job| DB
   GA -->|audio| M[Modal GPU<br/>faster-whisper + pyannote]
   GA -->|1-minute bars| P[Massive API]
@@ -33,13 +33,13 @@ Steps from Align to Score are pure functions over the Pydantic models in `pipeli
 ## Web
 
 - `src/lib/data.ts` is the only call data access: Supabase when `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set, else `web/data/*.json`.
-- Writes go through API routes with the service key on the server: `/api/calls` (POST queues a submission), `/api/study`, `/api/labels`. Rate limits and IP hashing live in `src/lib/request.ts`.
-- Pages: `/` library, `/calls/[id]` replay, `/guess`, `/submit`, `/submit/status`, `/study`, `/study/results`, `/about` (method and glossary), `/label` (key only).
+- Writes go through API routes with the service key on the server: `/api/calls` (POST queues a submission). Rate limits and IP hashing live in `src/lib/request.ts`.
+- Pages: `/` library, `/calls/[id]` replay, `/guess`, `/submit`, `/submit/status`, `/demo` (How it works, video, method, glossary).
 - `src/lib/types.ts` mirrors the subset of `models.py` the web reads.
 
 ## Research tools (not in the request path)
 
-`eval.py` (precision against labels, cost stats), `timing.py` (price-blind timing study), `panel.py` (1,090-release price panel), `labels.py` (blind attribution labels). Results and logs are in the README Eval section.
+`eval.py` (precision against labels, cost stats), `timing.py` (price-blind timing study), `panel.py` (1,090-release price panel), `labels.py` (blind attribution labels). Results and logs are in [EVAL.md](EVAL.md).
 
 ## Changes since the October spec
 

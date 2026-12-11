@@ -140,7 +140,7 @@ const TECH: [string, string, [string, string][]][] = [
     ["Next.js 16 on Vercel", "Server-rendered pages, fast first load"],
     ["Worker on GitHub Actions, every 15 min, 4 at once", "Free, keys stay as repo secrets, no server to babysit"],
     ["Supabase Postgres, row-level security on", "Public reads finished calls, writes only on the server"],
-    ["No login, 3 submits an hour per visitor", "$0.27 a call at the median, at most 20 calls a day"],
+    ["No login, 3 submits an hour per visitor", "$0.45 a call at the median, at most 20 calls a day"],
     ["Claude output cached per call", "Reruns and CI cost nothing and need no key"],
     ["Pure functions over typed models", "Offline fixture and tests are the feedback loop"],
   ]],
@@ -153,10 +153,9 @@ const TECH: [string, string, [string, string][]][] = [
   ]],
   ["Quality", "How it stays correct", [
     ["Guess mode gets data cut at the moment", "The page source must not leak the answer"],
-    ["109 pipeline, 302 unit, 19 browser tests in CI", "Every shipped call JSON is checked too"],
+    ["Pipeline, unit and browser tests in CI", "Every shipped call JSON is checked too"],
     ["Accessibility checks (axe) on the 5 main pages", "No serious WCAG 2.1 AA violations, full keyboard use"],
-    ["AI review on every PR, auditor agents before a release",
-      "An independent check catches what the builder misses"],
+    ["AI review on every PR", "An independent check catches what the builder misses"],
   ]],
 ];
 

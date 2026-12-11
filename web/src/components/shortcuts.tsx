@@ -13,7 +13,7 @@ const SYM: Record<string, string> = {
   ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", " ": "Space", Escape: "Esc",
 };
 const TITLE: Record<Page, string> = {
-  all: "Everywhere", library: "Library", replay: "Call replay", label: "Labeling",
+  all: "Everywhere", library: "Library", replay: "Call replay",
 };
 
 /**
@@ -45,8 +45,7 @@ function Keys({ a }: { a: Act }) {
  */
 export default function Shortcuts() {
   const path = usePathname();
-  const page: Page | null = path === "/" ? "library" : path.startsWith("/calls/") ? "replay" :
-    path === "/label" ? "label" : null;
+  const page: Page | null = path === "/" ? "library" : path.startsWith("/calls/") ? "replay" : null;
   const on = useKeysOn();
   const [open, setOpen] = useState(false);
   const back = useRef<HTMLElement | null>(null);

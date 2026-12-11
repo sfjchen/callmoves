@@ -3,7 +3,7 @@
 
 /** One shortcut: its id, the e.key values that trigger it ("Shift+ArrowLeft", "g l" for a chord) and what it does. */
 export type Act = { id: string; keys: string[]; text: string; label?: string[]; doc?: boolean };
-export type Page = "all" | "library" | "replay" | "label";
+export type Page = "all" | "library" | "replay";
 
 // `label` replaces the shown keys, `doc` marks a key an element handles itself (listed in the help, never dispatched).
 export const KEYMAP: Record<Page, Act[]> = {
@@ -38,18 +38,6 @@ export const KEYMAP: Record<Page, Act[]> = {
     { id: "follow", keys: ["f"], text: "Make the transcript follow the audio, or stop" },
     { id: "copy", keys: ["c"], text: "Copy the link to the current moment" },
     { id: "library", keys: ["g l"], text: "Go to the library" },
-  ],
-  label: [
-    { id: "sel-next", keys: ["j", "ArrowDown"], text: "Select the next sentence" },
-    { id: "sel-prev", keys: ["k", "ArrowUp"], text: "Select the previous sentence" },
-    { id: "pick", keys: ["Enter"], text: "Save the selected sentence as the answer" },
-    { id: "none", keys: ["n"], text: "None stands out" },
-    { id: "release", keys: ["r"], text: "Still digesting the release" },
-    { id: "market", keys: ["m"], text: "Market or sector moved too" },
-    { id: "other", keys: ["o"], text: "Other" },
-    { id: "conf", keys: ["1", "2", "3"], label: ["1-3"], text: "Confidence: guess, plausible, clear" },
-    { id: "skip", keys: ["s"], text: "Skip this flag for now" },
-    { id: "undo", keys: ["u"], text: "Go back to the flag I just saved" },
   ],
 };
 
