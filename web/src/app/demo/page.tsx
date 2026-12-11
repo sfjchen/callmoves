@@ -109,11 +109,13 @@ const CORE: [string, string, () => React.ReactElement, [string, string]][] = [
     ["459 calls, plan committed before any data", "70% of companies move more once their call starts"]],
 ];
 
-// Numbers match the README logs rerun at 43d6428.
+// Numbers match the logs rerun at 43d6428: 1.5x is the median in-call move over the median waiting move (3.62 /
+// 2.35, callmoves-panel-robust-43d6428-20261210-1716), 73% the last-sentence baseline's precision at 5 against
+// the 2 model raters (callmoves-labels-report-43d6428-20261210-1706).
 const STATS: [string, string][] = [
-  ["+0.24", "price moves more in-call (432 calls)"],
-  ["Not proven", "which sentence moved it"],
-  ["0.73 vs 0.56", "last sentence beats the ranking"],
+  ["1.5x", "bigger price moves during the call than before it (432 calls)"],
+  ["Not proven", "which single sentence moved the price"],
+  ["73%", "of moves, the last sentence before it was the raters' pick (vs 56% for the ranking)"],
 ];
 
 // Architecture and design choices for "Under the hood", from docs/DECISIONS.md: [area, tagline, [choice, why][]].
