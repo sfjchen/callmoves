@@ -71,7 +71,7 @@ export const SECTOR: Record<string, string> = {
   XLRE: "Real estate", IGV: "Software", SMH: "Semis and AI hardware",
 };
 
-// Typical wait for a submitted call, from README "Cost and speed" and the worker's cron in
+// Typical wait for a submitted call, from docs/EVAL.md "Cost and speed" and the worker's cron in
 // .github/workflows/worker.yml.
 export const WORKER_WAIT = "The worker checks the queue every 15 minutes, and a call takes about 10 minutes once it " +
   "starts.";
