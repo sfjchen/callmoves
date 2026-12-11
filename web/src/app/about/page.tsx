@@ -64,7 +64,7 @@ export default function About() {
       <h2 id="differs" className="text-base mb-1 scroll-mt-4">How CallMoves differs</h2>
       <p className="mb-2">
         Transcript services (Bloomberg, FactSet, Seeking Alpha, Quartr) and AI summarizers give the words, and rank
-        what sounds important. Charting gives the price. CallMoves ranks what the stock moved on.</p>
+        what sounds important. Charting gives the price. CallMoves ranks what was being said when the stock moved.</p>
       <div className="mb-5 overflow-x-auto" tabIndex={0} role="region" aria-label="How CallMoves differs, table">
         <table className="w-full min-w-[34rem] text-xs border-collapse">
           <thead>

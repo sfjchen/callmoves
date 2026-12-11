@@ -5,7 +5,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Bar, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -56,6 +56,13 @@ function recordGuess(id: string, right: boolean): { scored: boolean; k: number; 
  */
 function motion(): ScrollBehavior {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
+/**
+ * Subscribes to nothing: the mounted check in Replay never changes after hydration.
+ */
+function noSub(): () => void {
+  return () => {};
 }
 
 /**
@@ -125,7 +132,11 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const lastSave = useRef(0);
   const posKey = `cm_pos_${data.summary.id}`;
   const rate = clamp(Math.round((Number(useStored("cm_rate")) || 1) / RATE_STEP) * RATE_STEP, MIN_RATE, MAX_RATE);
-  const hintSeen = useStored("cm_hint") !== null; // the first-visit "how to jump" hint, gone after the first jump
+  // the first-visit "how to jump" hint, gone after the first jump. The server cannot read localStorage, so the hint
+  // waits for the browser, else returning readers would see it flash on every load
+  const mounted = useSyncExternalStore(noSub, () => true, () => false);
+  const hintStored = useStored("cm_hint");
+  const hintSeen = !mounted || hintStored !== null;
   // The chart's cursor line glides to a jump with an ease-out, so the eye follows it from the old spot to the new
   // one. Playback ticks and reduced-motion readers snap. Only the line glides: the transcript and cards use cursorMs.
   const [glideMs, setGlideMs] = useState(cursorMs);

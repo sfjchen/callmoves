@@ -274,8 +274,8 @@ def report() -> None:
     """Prints label counts per rater, Cohen's kappa per rater pair, and precision at 3 and 5 of the shipped moments
     per tier. A moment is scored when its price event is a labeled flag of the tier, and is a hit when its statement
     lies within GOLD_TOL of the labeled statement; flags labeled none, release, market or other make every moment
-    on them a miss. 2 baselines are scored on the same flags: the last sentence spoken in the 5 minutes before the
-    flag, and a random sentence from those 5 minutes (its expected hit rate)."""
+    on them a miss. 2 baselines are scored on the same flags: the last sentence spoken from 5 minutes before the flag to
+    the end of the flagged minute, and a random sentence from those 5 minutes (its expected hit rate)."""
     flags = load_flags()
     rows = fetch_labels()
     by_rater: dict[str, dict[str, dict]] = defaultdict(dict)
@@ -335,7 +335,7 @@ def report() -> None:
                     rand += sum(abs(x - lab["t_ms"]) <= tol for x in near) / len(near) if st and near else 0.0
             print(f"{tier}: {len(labs)} labeled flags, precision@{k} = "
                   f"{'n/a' if n == 0 else f'{hits / n:.2f}'} ({hits}/{n} scored moments)" +
-                  (f", last sentence before the flag {last / n:.2f} ({last}/{n}), random sentence in the 5 minutes "
+                  (f", last sentence up to the flagged minute {last / n:.2f} ({last}/{n}), random sentence in the 5 minutes "
                    f"{rand / n:.2f}" if n else ""))
     print(f"label kinds: { {r: dict(Counter(x['choice'] for x in v.values())) for r, v in by_rater.items()} }")
 

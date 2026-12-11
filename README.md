@@ -91,13 +91,13 @@ No benchmark changes the answer, so the ETF stays: it is the one a reader can ch
 
 `pipeline/labels/PROTOCOL.md` defines the unit (123 flagged price events in 41 calls, frozen in `flags.json`) and 3 raters who never see CallMoves' moments or scores: `opus-blind` (Claude Opus, price table and 5 min of transcript), `agent-protocol` (Claude Sonnet agents following the protocol on richer packets, `labels packets`, answers in `agent_protocol.json`) and me on `/label`. Current report (`labels report`, log `callmoves-labels-report-f91ddaf-20261204-0113.log`):
 
-| Tier | Labeled flags | Precision at 3 | Precision at 5 | Last sentence before the flag, at 5 | Random sentence in the 5 min, at 5 |
+| Tier | Labeled flags | Precision at 3 | Precision at 5 | Last sentence up to the end of the flagged minute, at 5 | Random sentence in the 5 min, at 5 |
 | --- | --- | --- | --- | --- | --- |
 | gold (squawk headline quotes a sentence within 2 min) | 2 | 0/2 | 0/2 | 0/2 | |
 | silver (both model raters agree) | 55 | 0.59 (26/44) | 0.56 (29/52) | 0.69 (36/52) | 0.41 |
 | human | 0 so far | | | | |
 
-Cohen's kappa between the 2 model raters is 0.41 on all 123 flags. Both raters are Claude models, and silver is the 45% of flags where they agree, so these precisions say the shipped ranking agrees with 2 model readings, not that it is right. The ranking beats a random sentence from the same 5 minutes (0.41) but loses to the plain rule "the last sentence before the flag" (0.69): the model raters favor the sentence nearest the move, and on these labels the scorer's novelty and kind weights add nothing over recency.
+Cohen's kappa between the 2 model raters is 0.41 on all 123 flags. Both raters are Claude models, and silver is the 45% of flags where they agree, so these precisions say the shipped ranking agrees with 2 model readings, not that it is right. The ranking beats a random sentence from the same 5 minutes (0.41) but loses to the plain rule "the last sentence spoken up to the end of the flagged minute" (0.69): the model raters favor the sentence nearest the move, and on these labels the scorer's novelty and kind weights add nothing over recency.
 
 `labels align` checks the clock against 28 squawk headlines on X that quote a call sentence: in 12 calls they post at least 1.5 min after the sentence (median 4.0, none before it, log `callmoves-align-64f11f5-20261111-1612.log`), so no call's timing is off by more than the posting lag.
 

@@ -195,7 +195,7 @@ kbd {
   .cm-pulse {
     transform-box: fill-box;
     transform-origin: center;
-    animation: cm-pulse 1.6s ease-out infinite;
+    animation: cm-pulse 1.6s ease-out 3;
   }
 
   .cm-flash { animation: cm-flash 0.9s ease-out; }
