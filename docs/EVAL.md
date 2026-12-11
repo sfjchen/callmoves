@@ -6,7 +6,7 @@ What the tests support: prices move more once a call is under way, and nothing h
 
 ## Prices move more during the call (459 of 1,090 calls, prices only)
 
-`python -m callmoves.panel stats` needs no audio: every earnings release since 2024-12-02 of the library's tickers and their peers whose release states a call time (1,094 events on 138 tickers, `pipeline/panel/events.csv`), with 1-minute bars against SPY and the same clock hours of the 10 sessions before as controls. The plan (`pipeline/labels/PANEL.md`) was committed before any bar was fetched: 1 primary test, 3 secondary, and a result counts as a finding only when the 95% interval of all events and of both halves of the tickers excludes the null. 1,090 events have bars and 459 pass the rules that a price is under 10 minutes old and that 5 of the 10 control hours are usable (dropped: 321 of 422 pre-market calls, 5 of 164 in the regular session, 305 of 504 after hours). Log `callmoves-panel-stats-43d6428-20261210-1706.log`:
+`python -m callmoves.panel stats` needs no audio: every earnings release since 2024-12-02 of the library's tickers and their peers whose release states a call time (1,094 events on 138 tickers, `pipeline/panel/events.csv`), with 1-minute bars against SPY and the same clock hours of the 10 sessions before as controls. The plan (`pipeline/labels/PANEL.md`) was committed before any bar was fetched: 1 primary test, 3 secondary, and a result counts as a finding only when the 95% interval of all events and of both halves of the tickers excludes the null. 1,090 events have bars and 459 pass the rules that a price is under 10 minutes old and that 5 of the 10 control hours are usable (dropped: 321 of 422 pre-market calls, 5 of 164 in the regular session, 305 of 504 after hours). Log `callmoves-panel-stats-0299f06-20261210-2029.log`:
 
 | Test (null) | All, 459 | Half A, 289 | Half B, 170 | Verdict |
 | --- | --- | --- | --- | --- |
@@ -24,11 +24,11 @@ The in-call lift is the test that separates the call from the release: 10-minute
 
 | Calls | local | cross | rotate | Log |
 | --- | --- | --- | --- | --- |
-| Development, 73 of 77 on the grid | +0.01 (-0.19, +0.23) | +0.03 (-0.21, +0.24) | +0.28 (-0.27, +0.74) | `callmoves-timing-dev-43d6428-20261210-1713.log` |
-| Held out, 14, pre-registered (13 with events for local, 12 for cross and rotate) | +0.27 (-0.51, +0.92) | +0.13 (-0.40, +0.71) | -0.44 (-2.08, +0.95) | `callmoves-timing-heldout-43d6428-20261210-1714.log` |
-| All 91, mixes both sets (87 on the grid) | +0.05 (-0.18, +0.28) | +0.02 (-0.21, +0.22) | +0.17 (-0.32, +0.64) | `callmoves-timing-all-43d6428-20261210-1711.log` |
+| Development, 73 of 77 on the grid | +0.01 (-0.19, +0.23) | +0.03 (-0.21, +0.24) | +0.28 (-0.27, +0.74) | `callmoves-timing-dev-0299f06-20261210-2045.log` |
+| Held out, 14, pre-registered (13 with events for local, 12 for cross and rotate) | +0.27 (-0.51, +0.92) | +0.13 (-0.40, +0.71) | -0.44 (-2.08, +0.95) | `callmoves-timing-heldout-0299f06-20261210-2048.log` |
+| All 91, mixes both sets (87 on the grid) | +0.05 (-0.18, +0.28) | +0.02 (-0.21, +0.22) | +0.17 (-0.32, +0.64) | `callmoves-timing-all-0299f06-20261210-2043.log` |
 
-The held-out test (`pipeline/labels/PREREG.md`, committed before those 14 calls were downloaded) predicted no effect, and its interval includes 0. What the test could see, in the best case where planted claims sit exactly on the moves: with 5% of each call's claims planted on its top-tenth minutes the development set gives +0.34 (+0.13, +0.56), with 2% it gives +0.15 (-0.06, +0.36), and 14 calls reject in 71 of 200 resamples at 5% and 157 of 200 at 10%. So, in that best case, the development set could have seen 1 claim in 20 lining up with a move, the 14 held-out calls alone would have caught 1 in 10 about 4 times in 5 (157 of 200), and anything rarer cannot be ruled out. On claims at random minutes the nulls reject in 5 (local), 2 (cross) and 14 (rotate) of 100 runs at p < 0.05 (`callmoves-timing-calibrate-43d6428-20261210-1712.log`), which is why rotate is shown only for continuity: the old headline, a sign test on it (46 of 75, p = 0.032, before (d67a079)), read the shape every call shares. With volume as the outcome the local null gives +0.18 (-0.06, +0.41) over all calls (`callmoves-timing-volume-all-43d6428-20261210-1716.log`) and +0.42 (-0.13, +0.83) held out (`callmoves-timing-heldout-volume-43d6428-20261210-1714.log`). The other 6 event families are secondary and none is claimed: on the held-out calls analyst answers (-0.73, -1.04 to -0.42), fast talk (-0.35, -0.88 to -0.06) and fillers (-0.35, -0.76 to -0.02) came out negative against the local null after +0.13, +0.04 and +0.02 on the development set, and guidance came out positive with volume as the outcome (+0.69, +0.09 to +1.25, p = 0.06 after correcting for the 7 families, cross null +0.30, -0.08 to +0.78).
+The held-out test (`pipeline/labels/PREREG.md`, committed before those 14 calls were downloaded) predicted no effect, and its interval includes 0. What the test could see, in the best case where planted claims sit exactly on the moves: with 5% of each call's claims planted on its top-tenth minutes the development set gives +0.34 (+0.13, +0.56), with 2% it gives +0.15 (-0.06, +0.36), and 14 calls reject in 71 of 200 resamples at 5% and 157 of 200 at 10%. So, in that best case, the development set could have seen 1 claim in 20 lining up with a move, the 14 held-out calls alone would have caught 1 in 10 about 4 times in 5 (157 of 200), and anything rarer cannot be ruled out. On claims at random minutes the nulls reject in 5 (local), 2 (cross) and 14 (rotate) of 100 runs at p < 0.05 (`callmoves-timing-calibrate-0299f06-20261210-2043.log`), which is why rotate is shown only for continuity: the old headline, a sign test on it (46 of 75, p = 0.032, before (d67a079)), read the shape every call shares. With volume as the outcome the local null gives +0.18 (-0.06, +0.41) over all calls (`callmoves-timing-volume-all-0299f06-20261210-2052.log`) and +0.42 (-0.13, +0.83) held out (`callmoves-timing-heldout-volume-0299f06-20261210-2049.log`). The other 6 event families are secondary and none is claimed: on the held-out calls analyst answers (-0.73, -1.04 to -0.42), fast talk (-0.35, -0.88 to -0.06) and fillers (-0.35, -0.76 to -0.02) came out negative against the local null after +0.13, +0.04 and +0.02 on the development set, and guidance came out positive with volume as the outcome (+0.69, +0.09 to +1.25, p = 0.06 after correcting for the 7 families, cross null +0.30, -0.08 to +0.78).
 
 The price side is real: in 24 calls with regular-session minutes, 3.37% of call minutes are flagged against 1.82% in the rest of the call day (ratio 1.9, 95% CI 1.1 to 2.8) and 0.52% over the same clock minutes of earlier sessions (ratio 6.4, 3.2 to 13.4, same development log). News coverage almost always attributes the move to the release, not to a statement on the call (19 of 20 calls checked), so news-drafted labels exist only for Apple FY26 Q4.
 
@@ -38,15 +38,15 @@ The price side is real: in 24 calls with regular-session minutes, 3.37% of call 
 
 | Benchmark | Mean z (95% CI) | Log |
 | --- | --- | --- |
-| etf | +0.05 (-0.18, +0.28) | `callmoves-timing-all-43d6428-20261210-1711.log` |
-| market | +0.08 (-0.16, +0.32) | `callmoves-timing-market-all-43d6428-20261210-1714.log` |
-| peers | +0.12 (-0.16, +0.39) | `callmoves-timing-peers-all-43d6428-20261210-1715.log` |
+| etf | +0.05 (-0.18, +0.28) | `callmoves-timing-all-0299f06-20261210-2043.log` |
+| market | +0.08 (-0.16, +0.32) | `callmoves-timing-market-all-0299f06-20261210-2049.log` |
+| peers | +0.12 (-0.16, +0.39) | `callmoves-timing-peers-all-0299f06-20261210-2050.log` |
 
 No benchmark changes the answer, so the ETF stays: it is the one a reader can check on any chart.
 
 ## Attribution labels
 
-`pipeline/labels/PROTOCOL.md` defines the unit (123 flagged price events in 41 calls, frozen in `flags.json`) and 2 raters who never see CallMoves' moments or scores: `opus-blind` (Claude Opus, price table and 5 min of transcript), `agent-protocol` (Claude Sonnet agents following the protocol on richer packets, `labels packets`, answers in `agent_protocol.json`). Current report (`labels report`, log `callmoves-labels-report-2a7e15d-20261210-2006.log`):
+`pipeline/labels/PROTOCOL.md` defines the unit (123 flagged price events in 41 calls, frozen in `flags.json`) and 2 raters who never see CallMoves' moments or scores: `opus-blind` (Claude Opus, price table and 5 min of transcript), `agent-protocol` (Claude Sonnet agents following the protocol on richer packets, `labels packets`, answers in `agent_protocol.json`). Current report (`labels report`, log `callmoves-labels-report-0299f06-20261210-2028.log`):
 
 | Tier | Labeled flags | Precision at 3 | Precision at 5 | Last sentence before the flagged minute, at 5 | Random sentence in the 5 min, at 5 |
 | --- | --- | --- | --- | --- | --- |
@@ -57,11 +57,11 @@ Cohen's kappa between the 2 model raters is 0.41 on all 123 flags. Both raters a
 
 `labels align` checks the clock against 28 squawk headlines on X that quote a call sentence: in 12 calls they post at least 1.5 min after the sentence (median 4.0, none before it, log `callmoves-align-64f11f5-20261111-1612.log`), so no call's timing is off by more than the posting lag.
 
-`eval data/*/ --predict` asks whether claim features predict the next 5 minutes: a ridge model, left out 1 call at a time. Over 87 calls its mean Spearman correlation with the realized move is -0.001, against -0.045 for trailing volatility and -0.044 for the score's ex-ante part (log `callmoves-predict-43d6428-20261210-1711.log`). Nothing predicts the move before it happens, so no prediction ships, and the moments stay a price-first reading.
+`eval data/*/ --predict` asks whether claim features predict the next 5 minutes: a ridge model, left out 1 call at a time. Over 87 calls its mean Spearman correlation with the realized move is -0.001, against -0.045 for trailing volatility and -0.044 for the score's ex-ante part (log `callmoves-predict-0299f06-20261210-2042.log`). Nothing predicts the move before it happens, so no prediction ships, and the moments stay a price-first reading.
 
 ## Cost and speed
 
-Ingest and run write `stats.json` per call: GPU model and seconds (priced at Modal's list rate plus the container's memory and CPU), Claude tokens (priced at Sonnet 5.5 list rates) and wall time. Over the 73 of 91 calls with both GPU and Claude cost recorded (`eval data/*/ --stats`, log `callmoves-stats-2a7e15d-20261210-2006.log`):
+Ingest and run write `stats.json` per call: GPU model and seconds (priced at Modal's list rate plus the container's memory and CPU), Claude tokens (priced at Sonnet 5.5 list rates) and wall time. Over the 73 of 91 calls with both GPU and Claude cost recorded (`eval data/*/ --stats`, log `callmoves-stats-0299f06-20261210-2043.log`):
 
 | Per call | Median | Range |
 | --- | --- | --- |
