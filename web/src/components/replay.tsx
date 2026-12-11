@@ -24,6 +24,7 @@ const MAX_TICKS = 40;  // more search matches than this would fill the chart wit
 const BEFORE_MS = 45 * 60_000; // chart window: 45 min before the call ...
 const AFTER_MS = 30 * 60_000;  // ... to 30 min after it ends
 const VOL_AXIS_MAX = 12;       // volume multiples above this are block prints, let them clip
+const GUESS_COLS = "lg:grid-cols-[minmax(0,48rem)_minmax(0,24rem)]"; // guess card and the peers column beside it
 const GLYPH = { up: "▲", down: "▼", flat: "" };
 const MIN_RATE = 0.5, MAX_RATE = 2, RATE_STEP = 0.25; // playback speed range and step of < and >
 const SEEK_S: Record<string, number> = { back: -5, fwd: 5, back30: -30, fwd30: 30 }; // seek shortcuts, in seconds
@@ -197,6 +198,8 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const est = (data.estimates ?? []).filter((e) => e.role === "reported");
   const lead = data.moments[0];
   // built from the server's cut call (initial), so it holds only bars and consensus dated before the quote
+  const cutAt = guess && !full ? guess.ms : null; // set while the chart still hides everything after the guess point
+  const showComps = !!guess && !full && !!initial.context && initial.context.ts.length > 0;
   const chips = useMemo(() => guess ? goingIn(initial.call.ticker, guess, initial.bars,
     initial.estimates, new Date(initial.call.call_start).getTime() - BEFORE_MS) : [],
     [guess, initial.bars, initial.estimates, initial.call.ticker, initial.call.call_start]);
@@ -439,7 +442,8 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
       </div>
 
       {guess && (
-        <section className="card mt-3 mb-4 max-w-3xl border-l-4 border-l-brand px-4 py-4 sm:px-6 sm:py-5"
+        <div className={`mt-3 mb-4 grid items-start gap-4 ${showComps ? GUESS_COLS : ""}`}>
+        <section className="card max-w-3xl border-l-4 border-l-brand px-4 py-4 sm:px-6 sm:py-5"
           aria-label="Guess the move">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted tabular">
             Guess the move · {data.call.ticker} · {clock(new Date(start + guess.ms))} ET ·{" "}
@@ -495,6 +499,13 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
             </div>
           )}
         </section>
+        {showComps && initial.context && (
+          <section className="card px-4 py-3" aria-label="Peers up to now">
+            <Comps ctx={initial.context} ticker={initial.call.ticker} start={initial.call.call_start}
+              end={initial.call_end} upTo />
+          </section>
+        )}
+        </div>
       )}
 
       {!hide && (
@@ -602,8 +613,10 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                 throttledEvents={["touchmove", "pointermove", "scroll", "wheel"]}
               >
                 <XAxis
-                  dataKey="t" type="number" domain={["dataMin", "dataMax"]} scale="time"
-                  tickFormatter={(t: number) => clock(new Date(start + t))} ticks={ticks(points, start)} fontSize={11}
+                  dataKey="t" type="number" scale="time"
+                  domain={cutAt != null ? ["dataMin", endMs + AFTER_MS] : ["dataMin", "dataMax"]}
+                  tickFormatter={(t: number) => clock(new Date(start + t))}
+                  ticks={ticks(points, start, cutAt != null ? endMs + AFTER_MS : undefined)} fontSize={11}
                 />
                 <YAxis yAxisId="ret" tickFormatter={(v: number) => `${v.toFixed(1)}%`} fontSize={11} width={48} />
                 <YAxis
@@ -663,7 +676,20 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                   return p && <ReferenceDot key={`pulse-${activeMoment.rank}`} yAxisId="ret" x={p.t} y={p.cum} r={9}
                     fill="none" stroke={PAL.mark} strokeWidth={2} className="cm-pulse" />;
                 })()}
-                <ReferenceLine yAxisId="ret" x={glideMs} stroke={PAL.ink} strokeDasharray="4 3" />
+                {cutAt != null && (
+                  <ReferenceArea
+                    yAxisId="ret" x1={cutAt} x2={endMs + AFTER_MS} fill={PAL.rule} fillOpacity={0.95}
+                    label={{ value: "Hidden until you guess", position: "insideBottom", fill: PAL.muted, fontSize: 11 }}
+                  />
+                )}
+                {cutAt != null && (
+                  <ReferenceLine
+                    yAxisId="ret" x={cutAt} stroke={PAL.brand} strokeWidth={2}
+                    label={{ value: `You are here, ${clock(new Date(start + cutAt))}`, position: "insideTopLeft",
+                      fill: PAL.brand, fontSize: 12, fontWeight: 600 }}
+                  />
+                )}
+                {cutAt == null && <ReferenceLine yAxisId="ret" x={glideMs} stroke={PAL.ink} strokeDasharray="4 3" />}
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -979,13 +1005,13 @@ function clamp(x: number, lo: number, hi: number) {
 }
 
 /**
- * Returns chart x ticks every 15 wall-clock minutes.
+ * Returns chart x ticks every 15 wall-clock minutes, up to the last point or, when given, to until.
  */
-function ticks(points: Point[], start: number): number[] {
+function ticks(points: Point[], start: number, until?: number): number[] {
   if (points.length === 0) return [];
   const step = 15 * 60_000;
   const first = Math.ceil((start + points[0].t) / step) * step - start;
   const out: number[] = [];
-  for (let t = first; t <= points[points.length - 1].t; t += step) out.push(t);
+  for (let t = first; t <= (until ?? points[points.length - 1].t); t += step) out.push(t);
   return out;
 }

@@ -1,7 +1,7 @@
 // Guess-mode helpers: where the call is cut, which bars and consensus figures may reach the browser before the guess,
 // and the "Going in" chips that tell a reader what the market already knew. Everything here uses only data dated
 // before the cut, so none of it can leak the answer.
-import type { Bar, CallOutput, Estimate, Moment } from "@/lib/types";
+import type { Bar, CallOutput, Context, Estimate, Moment } from "@/lib/types";
 import { clock, dir, money, pct } from "@/lib/format";
 
 const MIN_MS = 60_000;
@@ -63,5 +63,54 @@ export function goingIn(ticker: string, g: GuessInfo, bars: Bar[], est: Estimate
     g.matchedDoc === "prior_call" ? "Already said on the last call" : "Already in the release";
   const about = [g.metric, g.kind].filter(Boolean).join(", ");
   out.push({ label: "This line", tone: "flat", text: [news, about].filter(Boolean).join(" · ") });
+  return out;
+}
+
+/**
+ * Returns the call's peer and ETF prices cut like the bars: only grid minutes that closed by the cut, with the betas
+ * and r2 dropped since they were fitted over the whole call.
+ */
+export function contextBefore(ctx: Context | null | undefined, cut: number): Context | null {
+  if (!ctx) return null;
+  const keep = ctx.ts.map((t) => new Date(t).getTime() + MIN_MS <= cut);
+  return { ts: ctx.ts.filter((_, i) => keep[i]), benchmark: ctx.benchmark, betas: {}, r2: null,
+    series: ctx.series.map((s) => ({ sym: s.sym, role: s.role, px: s.px.filter((_, i) => keep[i]) })) };
+}
+
+/**
+ * Returns a seeded pseudo-random generator (mulberry32) giving floats in [0, 1).
+ */
+function rng(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Returns the ids in the fixed order /guess serves them: sorted ids split by answer, each side shuffled with a
+ * fixed seed, then dealt in blocks of 4 with 2 of each answer in a shuffled order. No answer repeats more than 4
+ * times in a row, yet the pattern is not a strict alternation, so the order gives nothing away.
+ */
+export function guessOrder(calls: { id: string; up: boolean }[]): string[] {
+  const rand = rng(146);
+  const shuffle = <T,>(xs: T[]): T[] => {
+    const a = [...xs];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const sorted = [...calls].sort((a, b) => a.id.localeCompare(b.id));
+  const ups = shuffle(sorted.filter((c) => c.up)), downs = shuffle(sorted.filter((c) => !c.up));
+  const out: string[] = [];
+  while (ups.length || downs.length) {
+    const block = [...ups.splice(0, 2), ...downs.splice(0, 2)];
+    out.push(...shuffle(block).map((c) => c.id));
+  }
   return out;
 }
