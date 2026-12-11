@@ -434,36 +434,50 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
       </div>
 
       {guess && (
-        <section className="card mt-2 mb-3 px-3 py-2.5 border-brand" aria-label="Guess the move">
+        <section className="card mt-3 mb-4 max-w-3xl border-l-4 border-l-brand px-4 py-4 sm:px-6 sm:py-5"
+          aria-label="Guess the move">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted tabular">
+            Guess the move · {data.call.ticker} · {clock(new Date(start + guess.ms))} ET ·{" "}
+            {shortSpeaker(guess.speaker, guess.name)}
+          </p>
+          <blockquote className="mt-2 border-l-2 border-line pl-3 text-base italic leading-snug text-ink">
+            &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;
+          </blockquote>
           {!result ? (
             <>
-              <p className="text-[15px] leading-snug">
-                <span className="font-semibold">Guess the move.</span> At {clock(new Date(start + guess.ms))} ET{" "}
-                {shortSpeaker(guess.speaker, guess.name)} said
-                &ldquo;{clip(guess.quote.replace(/[.,;:]+$/, ""), 160)}&rdquo;. Over the next 5
-                minutes, did {data.call.ticker} beat or trail {guess.bench}?
+              <p className="mt-3 text-xl font-semibold leading-snug">
+                Over the next 5 minutes, did {data.call.ticker} beat or trail {guess.bench}?
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                {([[true, "▲ Beat"], [false, "▼ Trail"]] as const).map(([up, label]) => (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
+                {([[true, "▲ Beat", "bg-up hover:bg-up/90"], [false, "▼ Trail", "bg-down hover:bg-down/90"]] as
+                  const).map(([up, label, cls]) => (
                   <button key={label} onClick={() => answer(up)} disabled={guessState === "busy"}
-                    className="tap rounded-full bg-ink px-3 py-0.5 text-white hover:bg-ink/85 disabled:opacity-50">
+                    className={`tap rounded-md px-4 py-3 text-lg font-semibold text-white disabled:opacity-50 ${cls}`}>
                     {label}</button>
                 ))}
-                <span className="text-xs text-muted">{guessState === "error" ?
-                  "Could not load the answer, try again." : "The chart and transcript stop here."}</span>
               </div>
+              <p className="mt-2 text-xs text-muted" role={guessState === "error" ? "alert" : undefined}>
+                {guessState === "error" ? "Could not load the answer, try again." :
+                  "The chart and transcript stop here."}</p>
             </>
           ) : (
-            <p className="text-[15px] leading-snug">
-              <span className="font-semibold">{result.right ? "Right." : "Wrong."}</span> {data.call.ticker}{" "}
-              {lead.adj_ret_5m > 0 ? "beat" : "trailed"} {guess.bench} by{" "}
-              <span className={`font-semibold tabular ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
-                {GLYPH[dir(lead.adj_ret_5m)]} {(Math.abs(lead.adj_ret_5m) * 100).toFixed(2)}%</span> over the next
-              5 minutes.{" "}
-              {result.scored ? "" : "Guessed before, so not scored. "}Score {result.k} of {result.n}.{" "}
-              <a href="/guess" className="text-accent underline underline-offset-2">
-                Next call</a>
-            </p>
+            <div className="mt-3" role="status">
+              <p className={`text-xl font-semibold ${result.right ? "text-up" : "text-down"}`}>
+                {result.right ? "Right." : "Wrong."}{" "}
+                <span className="text-ink">
+                  {data.call.ticker} {lead.adj_ret_5m > 0 ? "beat" : "trailed"} {guess.bench} by{" "}
+                  <span className={`tabular ${DIR_TEXT[dir(lead.adj_ret_5m)]}`}>
+                    {GLYPH[dir(lead.adj_ret_5m)]} {(Math.abs(lead.adj_ret_5m) * 100).toFixed(2)}%</span>{" "}
+                  over the next 5 minutes.
+                </span>
+              </p>
+              <p className="mt-1 text-sm text-muted tabular">
+                {result.scored ? "" : "Guessed before, so not scored. "}Score {result.k} of {result.n}.
+              </p>
+              <a href="/guess"
+                className="tap mt-3 inline-flex rounded-md bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark">
+                Next guess →</a>
+            </div>
           )}
         </section>
       )}
