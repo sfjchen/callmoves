@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Renders the page shell: masthead with the library, guess and submit links, the page content and the sfjc.dev footer.
+ * Renders the page shell: masthead with the library, demo, about, guess and submit links, the page content and the sfjc.dev footer.
  */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -28,7 +28,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="tap text-xl font-semibold tracking-tight">CallMoves</Link>
           <span className="hidden sm:inline text-sm text-white/80">when the stock moved during the earnings call, and what was being said</span>
           {/* phones get 1-word labels so the nav stays on 1 line */}
-          <Link href="/about" className={`ml-auto ${NAV}`}>
+          <Link href="/demo" className={`ml-auto ${NAV}`}>Demo</Link>
+          <Link href="/about" className={NAV}>
             <span className="sm:hidden">About</span><span className="hidden sm:inline">How it works</span></Link>
           <a href="/guess" className={NAV}>
             <span className="sm:hidden">Guess</span><span className="hidden sm:inline">Guess the move</span></a>
