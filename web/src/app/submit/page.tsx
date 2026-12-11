@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { TZ, WORKER_WAIT } from "@/lib/format";
+import { TZ } from "@/lib/format";
 import { ERRORS, ETFS, type ErrorCode, recentSubmissions, submitCall } from "@/lib/submit";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,7 @@ async function submit(fd: FormData) {
 const STATUS = {
   queued: "text-muted", running: "text-accent", done: "text-up", failed: "text-down",
 };
+const SHOWN = 8; // submissions listed before the "Show all" fold
 const INPUT = "tap-min w-full rounded border border-line px-2 py-1 placeholder:text-faint";
 
 /**
@@ -41,12 +42,29 @@ export default async function Submit({ searchParams }: PageProps<"/submit">) {
       <input name={name} type={type} required={req} placeholder={ph} className={INPUT} />
     </label>
   );
+  const table = (rows: typeof subs) => (
+    <table className="w-full border-collapse">
+      <tbody>
+        {rows.map((s) => (
+          <tr key={s.id} className="border-b border-rule">
+            <td className="py-1.5 pr-4 font-semibold"><Link href={`/submit/status?id=${s.id}`}
+              className="tap hover:underline underline-offset-2">{s.ticker}</Link></td>
+            <td className="py-1.5 pr-4">{s.quarter}</td>
+            <td className="py-1.5 pr-4 text-muted">{new Date(s.created_at).toLocaleString("en-US",
+              { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET</td>
+            <td className={`py-1.5 pr-4 ${STATUS[s.status]}`}>{s.status}</td>
+            <td className="py-1.5">{s.call_id && s.status === "done" ? <Link className="tap text-accent underline"
+              href={`/calls/${s.call_id}`}>replay</Link> :
+              <span className="text-down">{s.error ?? ""}</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
   return (
-    <div className="max-w-3xl text-sm">
-      <h1 className="text-xl font-semibold mb-1">Submit a call</h1>
-      <p className="text-muted mb-4">
-        The worker ranks the moments of a call you link. {WORKER_WAIT} At most 3 submissions an hour.
-      </p>
+    <div className="mx-auto max-w-3xl text-sm">
+      <h1 className="mb-2 text-2xl leading-tight">Submit a call</h1>
+      <p className="text-muted mb-4">Paste a call&apos;s audio link. Results in about 25 minutes, up to 3 an hour.</p>
       {err && <p className="mb-3 rounded bg-down/5 px-3 py-2 text-down">{err}</p>}
       <form action={submit} className="card mb-8 grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
         {field("ticker", "Ticker", "WFC")}
@@ -78,23 +96,15 @@ export default async function Submit({ searchParams }: PageProps<"/submit">) {
       </form>
       <h2 className="font-semibold mb-1">Recent submissions</h2>
       {subs.length === 0 ? <p className="text-muted">None yet.</p> : (
-        <table className="w-full border-collapse">
-          <tbody>
-            {subs.map((s) => (
-              <tr key={s.id} className="border-b border-rule">
-                <td className="py-1.5 pr-4 font-semibold"><Link href={`/submit/status?id=${s.id}`}
-                  className="tap hover:underline underline-offset-2">{s.ticker}</Link></td>
-                <td className="py-1.5 pr-4">{s.quarter}</td>
-                <td className="py-1.5 pr-4 text-muted">{new Date(s.created_at).toLocaleString("en-US",
-                  { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET</td>
-                <td className={`py-1.5 pr-4 ${STATUS[s.status]}`}>{s.status}</td>
-                <td className="py-1.5">{s.call_id && s.status === "done" ? <Link className="tap text-accent underline"
-                  href={`/calls/${s.call_id}`}>replay</Link> :
-                  <span className="text-down">{s.error ?? ""}</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          {table(subs.slice(0, SHOWN))}
+          {subs.length > SHOWN && (
+            <details className="mt-2">
+              <summary className="cursor-pointer font-semibold text-accent">Show all {subs.length}</summary>
+              {table(subs.slice(SHOWN))}
+            </details>
+          )}
+        </>
       )}
     </div>
   );

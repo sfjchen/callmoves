@@ -13,7 +13,7 @@ export default async function StudyResults() {
   const share = (n: number, d: number) => `${Math.round((n / d) * 100)}%`;
   return (
     <div className="mx-auto max-w-3xl text-sm">
-      <h1 className="text-xl font-semibold mb-1">Study results</h1>
+      <h1 className="mb-2 text-2xl leading-tight">Study results</h1>
       <p className="text-muted mb-3 tabular">{participants} participants</p>
       {byCond.length === 0 ? <p className="text-muted">No trials yet.</p> : (
         <table className="w-full text-left tabular">
