@@ -1,6 +1,6 @@
 // Demo page ("How it works"): the whole story in 1 scroll for a first-time visitor and for the owner's live demo.
 // Order: the problem as 3 tiles, the narrated demo video (#video), 1 real example, the pipeline diagram, the 3 core
-// steps with figures (#core), how CallMoves differs, ways in, the research numbers, the design choices by area (Under
+// steps with figures (#core), how CallMoves differs, the research numbers, the design choices by area (Under
 // the hood, #tech) and a collapsed glossary. Short labels and big numbers, no paragraphs. /about redirects here, and
 // other pages link to #differs.
 import type { Metadata } from "next";
@@ -28,12 +28,6 @@ const ALTS: [string, string, string, string][] = [
   ["AI summaries", "AlphaSense, ChatGPT", "What sounded important",
     "Not what the market reacted to, often paraphrased"],
   ["Charts", "TradingView, Yahoo Finance", "The price, minute by minute", "Not what was said at that minute"],
-];
-
-const TRY: [string, string, string][] = [
-  ["/guess", "Guess the move", "Beat or trail its sector?"],
-  ["/", "Browse the library", "Real earnings calls"],
-  ["/submit", "Submit a call", "Paste an audio link"],
 ];
 
 // The 3 core steps' figures. Speaker lanes are an illustration of diarization output, not a real call's turns.
@@ -186,8 +180,8 @@ const TERMS: [string, string][] = [
 
 
 /**
- * Renders the page: title, problem tiles, the example card, the diagram, the comparison, the ways in, the stat tiles
- * and the collapsed glossary.
+ * Renders the page: title, problem tiles, the video, the example card, the diagram, the 3 core steps, the
+ * comparison, the stat tiles, Under the hood and the collapsed glossary.
  */
 export default function Demo() {
   const d = dir(DEMO.adj);
@@ -297,16 +291,6 @@ export default function Demo() {
             </tr>
           </tbody>
         </table>
-      </div>
-
-      <h2 className="mt-10 text-2xl">Try it</h2>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        {TRY.map(([href, h, sub]) => (
-          <a key={href} href={href} className="card card-hover tap block p-5 text-center">
-            <span className="block text-lg font-semibold text-brand">{h} →</span>
-            <span className="text-sm text-muted">{sub}</span>
-          </a>
-        ))}
       </div>
 
       <h2 className="mt-10 text-2xl">What the research shows</h2>
