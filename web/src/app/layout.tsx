@@ -24,15 +24,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`h-full antialiased ${source.variable}`}>
       <body className="min-h-full flex flex-col font-sans">
-        <header className="bg-brand text-white px-4 sm:px-6 py-1 lg:py-2.5 flex items-baseline gap-4">
+        <header className="bg-brand text-white px-4 sm:px-6 py-1 lg:py-2.5 flex items-baseline gap-3 sm:gap-4">
           <Link href="/" className="tap text-xl font-semibold tracking-tight">CallMoves</Link>
           <span className="hidden sm:inline text-sm text-white/80">when the stock moved during the earnings call, and what was being said</span>
+          {/* phones get 1-word labels so the nav stays on 1 line */}
           <Link href="/about" className={`ml-auto ${NAV}`}>
-            How it works</Link>
+            <span className="sm:hidden">About</span><span className="hidden sm:inline">How it works</span></Link>
           <a href="/guess" className={NAV}>
-            Guess the move</a>
+            <span className="sm:hidden">Guess</span><span className="hidden sm:inline">Guess the move</span></a>
           <Link href="/submit" className={NAV}>
-            Submit a call</Link>
+            <span className="sm:hidden">Submit</span><span className="hidden sm:inline">Submit a call</span></Link>
         </header>
         <main className="flex-1 px-4 sm:px-6 py-5">{children}</main>
         <footer className="border-t border-rule bg-surface py-5 text-center text-sm text-muted">

@@ -487,9 +487,9 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
           {!hintSeen && data.moments.length > 1 && (
             <p className="cm-hint mt-2 flex flex-wrap items-center gap-x-2 rounded bg-highlight/60 px-2 py-1 text-xs
               text-ink">
-              <span><b>Try it:</b> click a numbered dot on the chart or a chip above
-                <span className="hidden lg:inline">, or press <kbd>1</kbd>-<kbd>{data.moments.length}</kbd></span>,
-                to jump to that moment. Chart, transcript and audio follow.</span>
+              <span><b>Try it:</b> click a numbered dot on the chart or a chip above to jump to that moment
+                <span className="hidden lg:inline">, or press <kbd>1</kbd>-<kbd>{data.moments.length}</kbd></span>.
+                Chart, transcript and audio follow.</span>
               <button onClick={() => setStored("cm_hint", "1")}
                 className="tap ml-auto rounded px-1.5 underline underline-offset-2 hover:bg-surface">Got it</button>
             </p>
