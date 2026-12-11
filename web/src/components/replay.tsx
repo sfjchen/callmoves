@@ -28,6 +28,8 @@ const MIN_RATE = 0.5, MAX_RATE = 2, RATE_STEP = 0.25; // playback speed range an
 const SEEK_S: Record<string, number> = { back: -5, fwd: 5, back30: -30, fwd30: 30 }; // seek shortcuts, in seconds
 const SAVE_MS = 5000;          // the playback position is saved at most this often while playing
 const RESUME_MIN_MS = 10_000;  // a saved position this close to the call start is not worth offering
+const GLIDE_MS = 450;          // the chart cursor glides this long to a jump ...
+const GLIDE_MIN_MS = 5000;     // ... of more than this, and snaps on playback ticks
 
 type Point = { t: number; cum: number; vol_mult: number; flagged: boolean };
 
@@ -123,6 +125,25 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const lastSave = useRef(0);
   const posKey = `cm_pos_${data.summary.id}`;
   const rate = clamp(Math.round((Number(useStored("cm_rate")) || 1) / RATE_STEP) * RATE_STEP, MIN_RATE, MAX_RATE);
+  const hintSeen = useStored("cm_hint") !== null; // the first-visit "how to jump" hint, gone after the first jump
+  // The chart's cursor line glides to a jump with an ease-out, so the eye follows it from the old spot to the new
+  // one. Playback ticks and reduced-motion readers snap. Only the line glides: the transcript and cards use cursorMs.
+  const [glideMs, setGlideMs] = useState(cursorMs);
+  const glideFrom = useRef(cursorMs);
+  useEffect(() => {
+    const a = glideFrom.current, t0 = performance.now();
+    const snap = Math.abs(cursorMs - a) < GLIDE_MIN_MS ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = snap ? 1 : Math.min(1, (now - t0) / GLIDE_MS), v = a + (cursorMs - a) * (1 - (1 - k) ** 3);
+      glideFrom.current = v;
+      setGlideMs(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [cursorMs]);
 
   // Moves the cursor and, when the audio is more than 0.5 s off, the audio with it. Every seek is on purpose, so the
   // transcript follows again and a saved position is no longer offered.
@@ -130,6 +151,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
     setCursorMs(ms);
     setFollow(true);
     setResume(null);
+    if (!hintSeen) setStored("cm_hint", "1");
     const a = audioRef.current;
     if (a && Math.abs(a.currentTime * 1000 - ms) > 500) a.currentTime = ms / 1000;
   }
@@ -158,6 +180,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   const flaggedCount = data.bars.filter((b) => b.flagged).length;
   const est = (data.estimates ?? []).filter((e) => e.role === "reported");
   const lead = data.moments[0];
+  const activeMoment = data.moments.find((m) => m.seg_id === active?.seg_id);
   const benchLabel = benchName(data);
   // The adjusted return of each stretch of the chart, so a reader sees where the day's move happened before reading
   // any single moment: from the first bar to the call start, the prepared remarks, the Q&A and the bars after it.
@@ -205,7 +228,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
   function run(id: string, key: string): boolean {
     const a = audioRef.current;
     const idx = active ? data.segments.indexOf(active) : -1;
-    const m = data.moments.find((x) => x.seg_id === active?.seg_id) ?? lead;
+    const m = activeMoment ?? lead;
     const go = (ms: number | undefined) => {
       if (ms === undefined) return false;
       seek(ms);
@@ -449,7 +472,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
               {data.moments.map((m) => (
                 <button key={m.rank} onClick={() => select(m)} aria-keyshortcuts={String(m.rank)}
                   className={`tap tabular rounded-full border px-2 py-0.5 hover:bg-white ${active?.seg_id === m.seg_id ?
-                    "border-mark bg-white" : "border-line"}`}>
+                    "border-mark bg-mark-bg font-semibold" : "border-line"}`}>
                   <span className="font-semibold text-mark">{m.rank}</span> {clock(m.ts)}{" "}
                   <span className={DIR_TEXT[dir(m.adj_ret_5m)]}>{pct(m.adj_ret_5m)}</span>
                 </button>
@@ -460,6 +483,16 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
               )}
               <span className="hidden lg:inline ml-auto text-muted">Press <kbd>?</kbd> for keyboard shortcuts</span>
             </div>
+          )}
+          {!hintSeen && data.moments.length > 1 && (
+            <p className="cm-hint mt-2 flex flex-wrap items-center gap-x-2 rounded bg-highlight/60 px-2 py-1 text-xs
+              text-ink">
+              <span><b>Try it:</b> click a numbered dot on the chart or a chip above
+                <span className="hidden lg:inline">, or press <kbd>1</kbd>-<kbd>{data.moments.length}</kbd></span>,
+                to jump to that moment. Chart, transcript and audio follow.</span>
+              <button onClick={() => setStored("cm_hint", "1")}
+                className="tap ml-auto rounded px-1.5 underline underline-offset-2 hover:bg-surface">Got it</button>
+            </p>
           )}
         </section>
       )}
@@ -574,7 +607,12 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
                     stroke={i === hit ? PAL.ink : PAL.faint} strokeWidth={i === hit ? 2 : 1.25}
                   />
                 ))}
-                <ReferenceLine yAxisId="ret" x={cursorMs} stroke={PAL.ink} strokeDasharray="4 3" />
+                {activeMoment && !hide && (() => {
+                  const p = nearest(points, activeMoment.t0_ms);
+                  return p && <ReferenceDot key={`pulse-${activeMoment.rank}`} yAxisId="ret" x={p.t} y={p.cum} r={9}
+                    fill="none" stroke={PAL.mark} strokeWidth={2} className="cm-pulse" />;
+                })()}
+                <ReferenceLine yAxisId="ret" x={glideMs} stroke={PAL.ink} strokeDasharray="4 3" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -646,7 +684,7 @@ export default function Replay({ data: initial, baseline = false, initialRank, g
           )}
           {data.context && !data.open_reaction && (
             <Comps ctx={data.context} ticker={data.call.ticker} start={data.call.call_start} end={data.call_end}
-              moment={data.moments.find((m) => m.seg_id === active?.seg_id) ?? lead} />
+              moment={activeMoment ?? lead} />
           )}
         </section>}
 
@@ -729,7 +767,7 @@ function MomentCard({ m, atOpen, active, onSelect, cite }: {
   return (
     <li className="relative">
       <button onClick={onSelect} className={`w-full text-left rounded-md border p-2.5 hover:bg-white ${active ?
-        "border-mark bg-white" : `border-line ${m.confidence === "low" ? "border-dashed" : ""}`}`}>
+        "cm-flash border-mark bg-white" : `border-line ${m.confidence === "low" ? "border-dashed" : ""}`}`}>
         <div className="flex items-center gap-2 text-xs text-muted">
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-mark text-white
             font-semibold">{m.rank}</span>

@@ -188,3 +188,31 @@ kbd {
   44%, 92% { opacity: 1; transform: translateY(0); }
   100% { opacity: 0; transform: translateY(0); }
 }
+
+/* Replay (components/replay.tsx): the selected moment's dot on the chart pulses, its card flashes once as it becomes
+   active, and the first-visit hint slides in. Text never fades, so contrast checks hold at any frame. All of it is still under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .cm-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cm-pulse 1.6s ease-out infinite;
+  }
+
+  .cm-flash { animation: cm-flash 0.9s ease-out; }
+  .cm-hint { animation: cm-hint 0.5s ease-out; }
+}
+
+@keyframes cm-pulse {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes cm-flash {
+  0% { box-shadow: 0 0 0 6px var(--color-mark-bg); background-color: var(--color-mark-bg); }
+  100% { box-shadow: 0 0 0 0 var(--color-mark-bg); background-color: var(--color-surface); }
+}
+
+@keyframes cm-hint {
+  from { transform: translateY(-6px); }
+  to { transform: translateY(0); }
+}

@@ -1,7 +1,8 @@
-// Browser-side settings kept in localStorage (the shortcut switch cm_keys, the playback speed cm_rate, the saved
-// position cm_pos_<id>). Reads and writes never throw: where storage is blocked (private windows, site data off) a
-// value lives in memory until the page reloads. useStored reads through useSyncExternalStore, so the server render
-// and the first client render agree and the stored value arrives right after hydration.
+// Browser-side settings kept in localStorage (the shortcut switch cm_keys, the playback speed cm_rate, the replay's
+// first-visit hint cm_hint, the saved position cm_pos_<id>). Reads and writes never throw: where storage is blocked
+// (private windows, site data off) a value lives in memory until the page reloads. useStored reads through
+// useSyncExternalStore, so the server render and the first client render agree and the stored value arrives right
+// after hydration.
 import { useSyncExternalStore } from "react";
 
 const mem = new Map<string, string>();
